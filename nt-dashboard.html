@@ -2034,11 +2034,11 @@ function renderItems() {
   document.getElementById('itTote').textContent = d.totes_today ? `👜 ${d.totes_today.totes} tote${d.totes_today.totes === 1 ? '' : 's'} going out today` : '';
   const cards = d.lines.filter(l => l.spend > 0 || l.units > 0).map(l => {
     const rows = l.items.filter(i => i.spend > 0 || i.units > 0).map(i => {
-      const w = i.creatives.filter(c => c.worked);
+      const win = i.creatives.filter(c => c.worked), early = !win.length, w = win.length ? win : i.creatives.filter(c => c.roas >= R.min_roas && c.orders > 0);
       const bw = i.with && i.with.length ? `<div class="note" style="margin-top:6px">Bought with: ${i.with.map(x => `${esc(x.name)} ×${x.orders}`).join(' · ')}</div>` : '';
       return `<div class="it-row" onclick="this.classList.toggle('open')">
         <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u">${i.units} sold · ${inr(i.sold_revenue)} sales · ${inr(i.spend)} spent${l.spend ? ` (${Math.round(i.spend / l.spend * 100)}%)` : ''}</span><span class="r"${i.roas != null && i.roas < R.min_roas ? ' style="color:#b26b00"' : ''}>${i.roas != null ? i.roas + '×' : 'no ads'}</span></div>
-        ${w.length ? `<div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>` : `<div class="it-none">${i.spend ? `No creative above ${R.min_roas}× on ${inr(R.min_spend)}+ yet` : 'Sold without ads'}</div>`}
+        ${w.length ? `<div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>${early ? '<div class="it-none">early: under ' + inr(R.min_spend) + ' spend so far</div>' : ''}` : `<div class="it-none">${i.spend ? `No creative above ${R.min_roas}× on ${inr(R.min_spend)}+ yet` : 'Sold without ads'}</div>`}
         <div class="it-in" onclick="event.stopPropagation()">
           <div class="note" style="margin-bottom:8px">${w.length} of ${i.creatives.length} creatives worked · ${i.orders} ad orders · ${inr(i.revenue)} from ads · ${i.units} units sold in all (${inr(i.sold_revenue)})</div>
           <div class="it-big">${i.creatives.slice(0, 12).map(c => `<a href="${esc(c.preview || '#')}" target="_blank" rel="noopener"><img src="${esc(itThumb(c))}" alt="" loading="lazy" onerror="this.style.opacity=0"><div><b${c.worked ? '' : ' style="color:#9c8a76"'}>${c.roas}×</b> ${c.worked ? '✓' : ''} ${c.running ? '' : '· paused'}<br>${inr(c.spend)} → ${inr(c.revenue)} · ${c.orders} orders${c.bought && c.bought.length ? `<br><span class="note">${c.bought.slice(0, 3).map(b => `${esc(b.t)} ×${b.q}`).join(', ')}</span>` : ''}</div></a>`).join('')}</div>
