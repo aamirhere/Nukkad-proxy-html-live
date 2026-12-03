@@ -455,7 +455,7 @@ async function loadAds(force) {
   }
   if (seq !== _loadSeq) return;
   _ads.creatives = null;
-  renderAdsBlock(); renderAdsModal();
+  renderAdsBlock(); renderAdsModal(); if (_items) renderItems();
   document.getElementById('b-ads').classList.remove('loading'); document.querySelector('#adsModal .panel').classList.remove('loading');
   loadAi(); loadAudience();
   if (!_ads.meta_error) {
@@ -2053,7 +2053,10 @@ function renderItems() {
     </div>`;
   }).join('');
   const mix = d.mixed_orders ? `<div class="it-mix">🔀 <b>${d.mixed_orders}</b> of ${d.orders} orders mixed collections: ${d.mixes.slice(0, 4).map(m => `${esc(m.combo)} <b>${m.orders}</b>`).join(' · ')}</div>` : '';
-  body.innerHTML = `<div class="it-lines">${cards || '<div class="note">No spend or sales in this range yet.</div>'}</div>${mix}`;
+  const tSp = d.lines.reduce((x, l) => x + l.spend, 0), tAd = d.lines.reduce((x, l) => x + l.revenue, 0);
+  const bl = _ads && _ads.blended && _ads.since === d.since && _ads.until === d.until ? _ads.blended.roas_today : null;
+  const head = tSp ? `<div class="it-sub" style="font-size:.85rem;margin:0 0 10px"><b>${bl != null ? bl + '×' : '—'}</b> overall (all Shopify sales ÷ all ad spend, same as the Ads block) · <b>${(tAd / tSp).toFixed(2)}×</b> from orders traced to an ad · ${inr(tSp)} spent</div>` : '';
+  body.innerHTML = head + `<div class="it-lines">${cards || '<div class="note">No spend or sales in this range yet.</div>'}</div>${mix}`;
 }
 // The last sections fold away; each remembers whether it was open
 (function () {
