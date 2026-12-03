@@ -151,6 +151,39 @@ html,body{overflow-x:hidden;max-width:100%}
 @media(max-width:980px){.of-grid{grid-template-columns:minmax(0,1fr)}#ofPreviewWrap{position:static;order:-1}.of-phone{width:100%;max-width:420px;margin:0 auto;border-width:6px;border-radius:22px}.of-phone iframe{height:min(720px,72vh)}}
 @media(max-width:600px){#ofEditor .row{flex-direction:column;align-items:stretch}#ofEditor .row input,#ofEditor .row select,#ofEditor label{width:100%!important;min-width:0!important;max-width:100%}.of-card{flex-direction:column;align-items:stretch!important}.of-card>div{min-width:0!important}#ofEditor>div{padding:8px!important}.of-phone{border-width:4px;border-radius:18px}}
 </style>
+<style>
+#items .it-lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+#items .it-card{border:1.5px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+#items .it-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#items .it-top b{font-size:1.05rem}
+#items .it-roas{font-weight:800;font-size:1.35rem;color:#1b7a3e}
+#items .it-roas.lo{color:#b26b00}
+#items .it-sub{font-size:.78rem;color:#6f5b46;margin:2px 0 10px}
+#items .it-row{border-top:1px solid var(--line);padding:8px 0}
+#items .it-rh{display:flex;align-items:center;gap:8px;cursor:pointer}
+#items .it-rh .n{font-weight:700;flex:1}
+#items .it-rh .r{font-weight:800;color:#1b7a3e}
+#items .it-rh .u{font-size:.75rem;color:#6f5b46}
+#items .it-th{display:flex;gap:6px;margin-top:6px;overflow-x:auto}
+#items .it-t{position:relative;flex:none;width:64px;height:64px;border-radius:8px;overflow:hidden;background:#eee;display:block}
+#items .it-t img{width:100%;height:100%;object-fit:cover;display:block}
+#items .it-t span{position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.72);color:#fff;font-size:.68rem;font-weight:800;padding:1px 5px;border-radius:5px}
+#items .it-t i{position:absolute;right:3px;top:3px;font-style:normal;font-size:.6rem;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 3px}
+#items .it-in{display:none;margin-top:8px;background:#faf7f2;border-radius:10px;padding:10px}
+#items .it-row.open .it-in{display:block}
+#items .it-big{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+#items .it-big a{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+#items .it-big img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+#items .it-big div{padding:5px 6px;font-size:.72rem;line-height:1.35}
+#items .it-big b{color:#1b7a3e;font-size:.85rem}
+#items .it-none{font-size:.78rem;color:#9c8a76;padding:6px 0}
+#items .it-mix{margin-top:10px;font-size:.82rem;color:#3a2b1d}
+#items .it-chip{font-size:.8rem;font-weight:700;background:#f4ede0;border:1px solid #e2d6c2;border-radius:999px;padding:3px 10px}
+section.fold>:not(.hd){display:none!important}
+section.foldable>.hd h2{cursor:pointer;user-select:none}
+section.foldable>.hd h2:after{content:" ▾";font-size:.8em;color:#9c8a76}
+section.fold>.hd h2:after{content:" ▸"}
+</style>
 </head>
 <body>
 <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1>NukkadTales · Dashboard</h1><span class="sub" id="asof">today, IST</span><span onclick="openLog()" title="" style="display:inline-block;width:14px;height:14px;margin-left:6px;cursor:default;opacity:.18;font-size:.7rem;line-height:14px;text-align:center;user-select:none">·</span><span class="note" id="crawlLine" style="margin-left:auto"></span><a class="btn" href="nt-team.html" style="text-decoration:none">👥 Team</a><button class="btn" onclick="openSheetPicks()">🧺 Sheet picks</button><button class="btn" id="refreshAll" onclick="refreshAll()">↻ Refresh all</button></header>
@@ -188,6 +221,17 @@ html,body{overflow-x:hidden;max-width:100%}
       <div class="row" id="amzRow"></div>
     </div>
   </div>
+  <section id="items" class="pace">
+    <div class="hd" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <h2 style="margin:0;font-size:1.05rem">✨ What's working</h2>
+      <span class="note" id="itWhen"></span>
+      <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span class="it-chip" id="itTote"></span>
+        <button class="btn" onclick="loadItems(true)">↻</button>
+      </span>
+    </div>
+    <div id="itBody"><div class="skel" style="height:120px"></div></div>
+  </section>
   <section id="saleday" class="pace" style="border:2px solid #e8192c">
     <div class="hd" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <h2 style="margin:0;font-size:1.05rem">🔥 Sale day</h2>
@@ -1805,7 +1849,7 @@ function gApply(r, label) {
   _range = { since: r.since, until: r.until }; document.getElementById('adsPreset').value = label; document.getElementById('adsFrom').value = r.since; document.getElementById('adsTo').value = r.until; document.getElementById('adsDay').value = r.since === r.until ? r.since : '';
   _shopRange = { since: r.since, until: r.until }; document.getElementById('shopPreset').value = label; document.getElementById('shopFrom').value = r.since; document.getElementById('shopTo').value = r.until; document.getElementById('shopDay').value = r.since === r.until ? r.since : '';
   ['b-ads', 'b-shop', 'b-amz'].forEach(id => document.getElementById(id).classList.add('loading'));
-  _adsAt = 0; _shop = {}; loadAds(true); loadBlocks();
+  _adsAt = 0; _shop = {}; loadAds(true); loadBlocks(); loadItems(true);
 }
 function gPreset(v) { const r = presetRange(v); if (r) gApply(r, v); }
 function gDay(v) { if (v) gApply({ since: v, until: v }, 'custom'); }
@@ -1966,8 +2010,63 @@ async function refreshAll() {
   b.disabled = false; b.textContent = '↻ Refresh all';
 }
 _g = { ...presetRange('today'), label: 'today' }; _range = { since: _g.since, until: _g.until }; _shopRange = { since: _g.since, until: _g.until }; document.getElementById('gFrom').value = _g.since; document.getElementById('gTo').value = _g.until; document.getElementById('gDay').value = _g.since; document.getElementById('gLabel').textContent = _g.since;
+
+// ✨ What's working: line (collection) ROAS and the creatives that worked for each item
+let _items = null;
+async function loadItems(force) {
+  const body = document.getElementById('itBody'); const since = _g.since || istToday(), until = _g.until || since;
+  if (force || !_items) body.innerHTML = '<div class="skel" style="height:120px"></div>';
+  for (let i = 0; i < 24; i++) {
+    let r; try { r = await api({ action: 'items', since, until }); } catch (e) { body.innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; }
+    if ((_g.since || istToday()) !== since || (_g.until || since) !== until) return;
+    if (!r.pending) { _items = r; renderItems(); return; }
+    document.getElementById('itWhen').textContent = 'waiting for creatives…';
+    await new Promise(res => setTimeout(res, 8000));
+  }
+  body.innerHTML = '<div class="note">Creatives are still being read. Tap ↻ in a minute.</div>';
+}
+function itThumb(c) { return c.ad_id ? `${API}?action=thumb&ad_id=${c.ad_id}` : (c.thumb || ''); }
+function itTile(c) { return `<a class="it-t" href="${esc(c.preview || '#')}" target="_blank" rel="noopener" title="${esc(c.name)} · ROAS ${c.roas}× · spend ${inr(c.spend)}"><img src="${esc(itThumb(c))}" alt="" loading="lazy" onerror="this.style.opacity=0">${c.is_video ? '<i>▶</i>' : ''}<span>${c.roas}×</span></a>`; }
+function renderItems() {
+  const d = _items, body = document.getElementById('itBody'), R = d.rules;
+  const rng = d.since === d.until ? (d.since === istToday() ? 'today' : d.since) : `${d.since} → ${d.until}`;
+  document.getElementById('itWhen').textContent = `${rng} · Shopify ROAS · shows what crossed ${R.min_roas}× on ${inr(R.min_spend)}+ spend`;
+  document.getElementById('itTote').textContent = d.totes_today ? `👜 ${d.totes_today.totes} tote${d.totes_today.totes === 1 ? '' : 's'} going out today` : '';
+  const cards = d.lines.filter(l => l.spend > 0 || l.units > 0).map(l => {
+    const worked = l.items.filter(i => i.winners > 0);
+    const rows = worked.map(i => {
+      const w = i.creatives.filter(c => c.worked);
+      const bw = i.with && i.with.length ? `<div class="note" style="margin-top:6px">Bought with: ${i.with.map(x => `${esc(x.name)} ×${x.orders}`).join(' · ')}</div>` : '';
+      return `<div class="it-row" onclick="this.classList.toggle('open')">
+        <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u">${i.units ? i.units + ' sold · ' : ''}${inr(i.spend)} spent</span><span class="r"${i.roas < R.min_roas ? ' style="color:#b26b00"' : ''}>${i.roas}×</span></div>
+        <div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>
+        <div class="it-in" onclick="event.stopPropagation()">
+          <div class="note" style="margin-bottom:8px">${w.length} winning creative${w.length === 1 ? '' : 's'} · ${i.orders} ad orders · ${inr(i.revenue)} from ads · ${i.units} units sold in all (${inr(i.sold_revenue)})</div>
+          <div class="it-big">${w.map(c => `<a href="${esc(c.preview || '#')}" target="_blank" rel="noopener"><img src="${esc(itThumb(c))}" alt="" loading="lazy" onerror="this.style.opacity=0"><div><b>${c.roas}×</b> ${c.running ? '' : '· paused'}<br>${inr(c.spend)} → ${inr(c.revenue)} · ${c.orders} orders${c.bought && c.bought.length ? `<br><span class="note">${c.bought.slice(0, 3).map(b => `${esc(b.t)} ×${b.q}`).join(', ')}</span>` : ''}</div></a>`).join('')}</div>
+          ${bw}
+        </div></div>`;
+    }).join('');
+    const lo = l.roas != null && l.roas < R.min_roas;
+    return `<div class="it-card">
+      <div class="it-top"><b>${esc(l.name)}</b>${l.roas != null ? `<span class="it-roas${lo ? ' lo' : ''}">${l.roas}×</span>` : ''}<span class="note">${l.spend_share}% of spend</span></div>
+      <div class="it-sub">${inr(l.spend)} spent → ${inr(l.revenue)} from ads · ${l.units} units sold · ${inr(l.sold_revenue)} total sales</div>
+      ${rows || `<div class="it-none">Nothing has crossed ${R.min_roas}× on ${inr(R.min_spend)}+ yet in this range.</div>`}
+    </div>`;
+  }).join('');
+  const mix = d.mixed_orders ? `<div class="it-mix">🔀 <b>${d.mixed_orders}</b> of ${d.orders} orders mixed collections: ${d.mixes.slice(0, 4).map(m => `${esc(m.combo)} <b>${m.orders}</b>`).join(' · ')}</div>` : '';
+  body.innerHTML = `<div class="it-lines">${cards || '<div class="note">No spend or sales in this range yet.</div>'}</div>${mix}`;
+}
+// The last sections fold away; each remembers whether it was open
+(function () {
+  let st = {}; try { st = JSON.parse(localStorage.getItem('nt_fold') || '{}'); } catch {}
+  ['codw', 'wl', 'who', 'basket'].forEach(id => {
+    const sec = document.getElementById(id); if (!sec) return; const h = sec.querySelector('.hd h2'); if (!h) return;
+    sec.classList.add('foldable'); if (st[id] !== 'open') sec.classList.add('fold');
+    h.addEventListener('click', () => { sec.classList.toggle('fold'); st[id] = sec.classList.contains('fold') ? 'fold' : 'open'; try { localStorage.setItem('nt_fold', JSON.stringify(st)); } catch {} });
+  });
+})();
 // The top blocks first; the heavier sections a moment later so eight calls do not hit Shopify and Meta at once
-loadAds(); loadBlocks(); loadCrawl(); loadPace();
+loadAds(); loadBlocks(); loadCrawl(); loadPace(); setTimeout(() => loadItems(), 1500);
 setTimeout(() => { loadLedger(true); loadCod(true); loadSaleDay(true); }, 2500);
 setTimeout(() => { loadNight(); loadBasket(); loadWho(true); }, 6000);
 // Keep the page live while it is open: store numbers every 2 minutes, ads every 5. Reads come from the snapshot, so this is cheap.
