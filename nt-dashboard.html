@@ -2033,16 +2033,15 @@ function renderItems() {
   document.getElementById('itWhen').textContent = `${rng} · Shopify ROAS · shows what crossed ${R.min_roas}× on ${inr(R.min_spend)}+ spend`;
   document.getElementById('itTote').textContent = d.totes_today ? `👜 ${d.totes_today.totes} tote${d.totes_today.totes === 1 ? '' : 's'} going out today` : '';
   const cards = d.lines.filter(l => l.spend > 0 || l.units > 0).map(l => {
-    const worked = l.items.filter(i => i.winners > 0);
-    const rows = worked.map(i => {
+    const rows = l.items.filter(i => i.spend > 0 || i.units > 0).map(i => {
       const w = i.creatives.filter(c => c.worked);
       const bw = i.with && i.with.length ? `<div class="note" style="margin-top:6px">Bought with: ${i.with.map(x => `${esc(x.name)} ×${x.orders}`).join(' · ')}</div>` : '';
       return `<div class="it-row" onclick="this.classList.toggle('open')">
-        <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u">${i.units ? i.units + ' sold · ' : ''}${inr(i.spend)} spent</span><span class="r"${i.roas < R.min_roas ? ' style="color:#b26b00"' : ''}>${i.roas}×</span></div>
-        <div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>
+        <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u">${i.units} sold · ${inr(i.sold_revenue)} sales · ${inr(i.spend)} spent${l.spend ? ` (${Math.round(i.spend / l.spend * 100)}%)` : ''}</span><span class="r"${i.roas != null && i.roas < R.min_roas ? ' style="color:#b26b00"' : ''}>${i.roas != null ? i.roas + '×' : 'no ads'}</span></div>
+        ${w.length ? `<div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>` : `<div class="it-none">${i.spend ? `No creative above ${R.min_roas}× on ${inr(R.min_spend)}+ yet` : 'Sold without ads'}</div>`}
         <div class="it-in" onclick="event.stopPropagation()">
-          <div class="note" style="margin-bottom:8px">${w.length} winning creative${w.length === 1 ? '' : 's'} · ${i.orders} ad orders · ${inr(i.revenue)} from ads · ${i.units} units sold in all (${inr(i.sold_revenue)})</div>
-          <div class="it-big">${w.map(c => `<a href="${esc(c.preview || '#')}" target="_blank" rel="noopener"><img src="${esc(itThumb(c))}" alt="" loading="lazy" onerror="this.style.opacity=0"><div><b>${c.roas}×</b> ${c.running ? '' : '· paused'}<br>${inr(c.spend)} → ${inr(c.revenue)} · ${c.orders} orders${c.bought && c.bought.length ? `<br><span class="note">${c.bought.slice(0, 3).map(b => `${esc(b.t)} ×${b.q}`).join(', ')}</span>` : ''}</div></a>`).join('')}</div>
+          <div class="note" style="margin-bottom:8px">${w.length} of ${i.creatives.length} creatives worked · ${i.orders} ad orders · ${inr(i.revenue)} from ads · ${i.units} units sold in all (${inr(i.sold_revenue)})</div>
+          <div class="it-big">${i.creatives.slice(0, 12).map(c => `<a href="${esc(c.preview || '#')}" target="_blank" rel="noopener"><img src="${esc(itThumb(c))}" alt="" loading="lazy" onerror="this.style.opacity=0"><div><b${c.worked ? '' : ' style="color:#9c8a76"'}>${c.roas}×</b> ${c.worked ? '✓' : ''} ${c.running ? '' : '· paused'}<br>${inr(c.spend)} → ${inr(c.revenue)} · ${c.orders} orders${c.bought && c.bought.length ? `<br><span class="note">${c.bought.slice(0, 3).map(b => `${esc(b.t)} ×${b.q}`).join(', ')}</span>` : ''}</div></a>`).join('')}</div>
           ${bw}
         </div></div>`;
     }).join('');
@@ -2050,7 +2049,7 @@ function renderItems() {
     return `<div class="it-card">
       <div class="it-top"><b>${esc(l.name)}</b>${l.roas != null ? `<span class="it-roas${lo ? ' lo' : ''}">${l.roas}×</span>` : ''}<span class="note">${l.spend_share}% of spend</span></div>
       <div class="it-sub">${inr(l.spend)} spent → ${inr(l.revenue)} from ads · ${l.units} units sold · ${inr(l.sold_revenue)} total sales</div>
-      ${rows || `<div class="it-none">Nothing has crossed ${R.min_roas}× on ${inr(R.min_spend)}+ yet in this range.</div>`}
+      ${rows || '<div class="it-none">No item spend or sales yet in this range.</div>'}
     </div>`;
   }).join('');
   const mix = d.mixed_orders ? `<div class="it-mix">🔀 <b>${d.mixed_orders}</b> of ${d.orders} orders mixed collections: ${d.mixes.slice(0, 4).map(m => `${esc(m.combo)} <b>${m.orders}</b>`).join(' · ')}</div>` : '';
@@ -2059,7 +2058,7 @@ function renderItems() {
 // The last sections fold away; each remembers whether it was open
 (function () {
   let st = {}; try { st = JSON.parse(localStorage.getItem('nt_fold') || '{}'); } catch {}
-  ['codw', 'wl', 'who', 'basket'].forEach(id => {
+  ['pace', 'codw', 'wl', 'who', 'basket'].forEach(id => {
     const sec = document.getElementById(id); if (!sec) return; const h = sec.querySelector('.hd h2'); if (!h) return;
     sec.classList.add('foldable'); if (st[id] !== 'open') sec.classList.add('fold');
     h.addEventListener('click', () => { sec.classList.toggle('fold'); st[id] = sec.classList.contains('fold') ? 'fold' : 'open'; try { localStorage.setItem('nt_fold', JSON.stringify(st)); } catch {} });
