@@ -158,6 +158,18 @@ html,body{overflow-x:hidden;max-width:100%}
 #items .it-top b{font-size:1.05rem}
 #items .it-roas{font-weight:800;font-size:1.35rem;color:#1b7a3e}
 #items .it-roas.lo{color:#b26b00}
+#items .it-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
+#items .it-k{border-radius:10px;padding:8px 10px;background:#f1f7f2}
+#items .it-k.ad{background:#faf4ea}
+#items .it-k small{display:block;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:#6f5b46}
+#items .it-k b{font-size:1.35rem;font-weight:800;color:#1b7a3e;line-height:1.2}
+#items .it-k b.lo{color:#b26b00}
+#items .it-k span{display:block;font-size:.82rem;color:#3a2b1d;font-weight:600}
+#items .it-rr{display:flex;gap:6px;flex:none}
+#items .it-rr span{display:flex;flex-direction:column;align-items:center;min-width:54px;padding:3px 6px;border-radius:8px;background:#f1f7f2;font-weight:800;color:#1b7a3e;font-size:.95rem;line-height:1.1}
+#items .it-rr span.ad{background:#faf4ea}
+#items .it-rr span.lo{color:#b26b00}
+#items .it-rr span i{font-style:normal;font-size:.6rem;font-weight:700;color:#6f5b46;letter-spacing:.04em;text-transform:uppercase}
 #items .it-sub{font-size:.78rem;color:#6f5b46;margin:2px 0 10px}
 #items .it-row{border-top:1px solid var(--line);padding:8px 0}
 #items .it-rh{display:flex;align-items:center;gap:8px;cursor:pointer}
@@ -2030,14 +2042,14 @@ function itTile(c) { return `<a class="it-t" href="${esc(c.preview || '#')}" tar
 function renderItems() {
   const d = _items, body = document.getElementById('itBody'), R = d.rules;
   const rng = d.since === d.until ? (d.since === istToday() ? 'today' : d.since) : `${d.since} → ${d.until}`;
-  document.getElementById('itWhen').textContent = `${rng} · Shopify ROAS · shows what crossed ${R.min_roas}× on ${inr(R.min_spend)}+ spend`;
+  document.getElementById('itWhen').textContent = `${rng} · All = every Shopify sale ÷ ad spend · Ads = orders traced to an ad ÷ ad spend`;
   document.getElementById('itTote').textContent = d.totes_today ? `👜 ${d.totes_today.totes} tote${d.totes_today.totes === 1 ? '' : 's'} going out today` : '';
   const cards = d.lines.filter(l => l.spend > 0 || l.units > 0).map(l => {
     const rows = l.items.filter(i => i.spend > 0 || i.units > 0).map(i => {
       const win = i.creatives.filter(c => c.worked), early = !win.length, w = win.length ? win : i.creatives.filter(c => c.roas >= R.min_roas && c.orders > 0);
       const bw = i.with && i.with.length ? `<div class="note" style="margin-top:6px">Bought with: ${i.with.map(x => `${esc(x.name)} ×${x.orders}`).join(' · ')}</div>` : '';
       return `<div class="it-row" onclick="this.classList.toggle('open')">
-        <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u">${i.units} sold <span title="units in orders linked to an ad · units in orders not linked to any ad">(${i.ad_units} via ads · ${i.free_units} not linked)</span> · ${inr(i.sold_revenue)} sales · ${inr(i.spend)} spent${l.spend ? ` (${Math.round(i.spend / l.spend * 100)}%)` : ''}</span><span class="r"${i.roas != null && i.roas < R.min_roas ? ' style="color:#b26b00"' : ''}>${i.roas != null ? i.roas + '×' : 'no ads'}</span></div>
+        <div class="it-rh"><span class="n">${esc(i.name)}</span><span class="u"><b style="color:#3a2b1d">${inr(i.sold_revenue)}</b> · ${i.units} sold <span title="units in orders linked to an ad · units in orders not linked to any ad">(${i.ad_units} via ads · ${i.free_units} not linked)</span> · ${inr(i.spend)} spent${l.spend ? ` (${Math.round(i.spend / l.spend * 100)}%)` : ''}</span><span class="it-rr">${i.spend ? `<span class="${i.sold_revenue / i.spend < R.min_roas ? 'lo' : ''}"><i>All</i>${(i.sold_revenue / i.spend).toFixed(2)}×</span><span class="ad${i.roas != null && i.roas < R.min_roas ? ' lo' : ''}"><i>Ads</i>${i.roas != null ? i.roas + '×' : '—'}</span>` : '<span class="ad"><i>Ads</i>none</span>'}</span></div>
         ${w.length ? `<div class="it-th">${w.slice(0, 4).map(itTile).join('')}</div>${early ? '<div class="it-none">early: under ' + inr(R.min_spend) + ' spend so far</div>' : ''}` : `<div class="it-none">${i.spend ? `No creative above ${R.min_roas}× on ${inr(R.min_spend)}+ yet` : 'Sold without ads'}</div>`}
         <div class="it-in" onclick="event.stopPropagation()">
           <div class="note" style="margin-bottom:8px">${w.length} of ${i.creatives.length} creatives worked · ${i.orders} ad orders · ${inr(i.revenue)} from ads · ${i.units} units sold in all (${inr(i.sold_revenue)})</div>
@@ -2047,15 +2059,16 @@ function renderItems() {
     }).join('');
     const lo = l.roas != null && l.roas < R.min_roas;
     return `<div class="it-card">
-      <div class="it-top"><b>${esc(l.name)}</b>${l.roas != null ? `<span class="it-roas${lo ? ' lo' : ''}">${l.roas}×</span>` : ''}<span class="note">from ads · ${l.spend_share}% of spend</span></div>
-      <div class="it-sub">${inr(l.spend)} spent → ${inr(l.revenue)} from ad-linked orders · ${l.units} units sold (${l.ad_units} via ads · ${l.free_units} not linked) · ${inr(l.sold_revenue)} total sales${l.all_roas != null ? ` · <b>${l.all_roas}×</b> on all sales, linked or not` : ''}</div>
+      <div class="it-top"><b>${esc(l.name)}</b><span class="note">${inr(l.spend)} ad spend · ${l.spend_share}% of total</span></div>
+      <div class="it-two"><div class="it-k"><small>All sales · Shopify</small><b class="${l.spend && l.sold_revenue / l.spend < R.min_roas ? 'lo' : ''}">${l.spend ? (l.sold_revenue / l.spend).toFixed(2) + '×' : '—'}</b><span>${inr(l.sold_revenue)} · ${l.units} units</span></div><div class="it-k ad"><small>From ads · traced orders</small><b class="${l.roas != null && l.roas < R.min_roas ? 'lo' : ''}">${l.roas != null ? l.roas + '×' : '—'}</b><span>${inr(l.revenue)} · ${l.ad_units} units</span></div></div>
+      <div class="it-sub">${l.free_units} units sold without an ad link. "From ads" counts the whole order an ad brought in, so it can include other items in that basket.</div>
       ${rows || '<div class="it-none">No item spend or sales yet in this range.</div>'}
     </div>`;
   }).join('');
   const mix = d.mixed_orders ? `<div class="it-mix">🔀 <b>${d.mixed_orders}</b> of ${d.orders} orders mixed collections: ${d.mixes.slice(0, 4).map(m => `${esc(m.combo)} <b>${m.orders}</b>`).join(' · ')}</div>` : '';
   const tSp = d.lines.reduce((x, l) => x + l.spend, 0), tAd = d.lines.reduce((x, l) => x + l.revenue, 0);
   const bl = _ads && _ads.blended && _ads.since === d.since && _ads.until === d.until ? _ads.blended.roas_today : null;
-  const head = tSp ? `<div class="it-sub" style="font-size:.85rem;margin:0 0 10px"><b>${bl != null ? bl + '×' : '—'}</b> overall (all Shopify sales ÷ all ad spend, same as the Ads block) · <b>${(tAd / tSp).toFixed(2)}×</b> from orders traced to an ad · ${inr(tSp)} spent</div>` : '';
+  const tAll = d.lines.reduce((x, l) => x + (l.sold_revenue || 0), 0); const head = tSp ? `<div class="it-two" style="margin-top:0"><div class="it-k"><small>All sales ÷ all ad spend</small><b>${bl != null ? bl + '×' : (tAll / tSp).toFixed(2) + '×'}</b><span>same as the Ads block · ${inr(tSp)} spent</span></div><div class="it-k ad"><small>From ads · traced orders</small><b>${(tAd / tSp).toFixed(2)}×</b><span>${inr(tAd)} from ad-linked orders</span></div></div>` : '';
   body.innerHTML = head + `<div class="it-lines">${cards || '<div class="note">No spend or sales in this range yet.</div>'}</div>${mix}`;
 }
 // The last sections fold away; each remembers whether it was open
