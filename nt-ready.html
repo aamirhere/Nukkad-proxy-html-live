@@ -626,18 +626,19 @@ async function tItems() {
   const linked = A.items.filter(i => i.variant_id && !i.bundle), synced = linked.filter(i => i.shop_synced_at && !i.shop_note);
   view().innerHTML = `<div class="card row"><b>Items</b><span class="chip dk" data-cu="${A.items.length}">${A.items.length}</span><span class="sp"></span><button class="a" id="addWeb">🛍️ Add from website</button><button class="p" id="newItem">+ New item / gift set</button></div>
     <div class="card"><div class="row"><div style="flex:1;min-width:220px">${pb(synced.length, linked.length, synced.length === linked.length ? 'ok' : 'warn', 'Website quantity in step with the shelf')}</div><button id="syncWeb">↻ Sync website now</button></div><details style="margin-top:8px"><summary class="m" style="cursor:pointer">Import a whole Shopify tag</summary><div class="row" style="margin-top:8px"><input id="impTag" value="sabr-shukr-collection" style="width:220px"><button id="impBtn">⇩ Import</button></div></details></div>
-    <div class="card row"><b>Labels</b><span class="m">Set how many to print per item below, then</span><select id="lblFmt"><option value="thermal">Thermal 50×25 mm</option><option value="a4">A4 sheet 3×8</option></select><button class="a" id="lblPrint">🏷️ Print labels</button></div>
+    <div class="card row"><b>Labels</b><span class="m">Set how many to print per item below, then</span><select id="lblFmt"><option value="thermal">Thermal 50×25 · barcode, name below</option><option value="qr">Thermal 50×25 · with QR</option><option value="a4">A4 sheet 3×8</option></select><button class="a" id="lblPrint">🏷️ Print labels</button></div>
     <div class="card tw"><table><tr><th>Item</th><th>SKU · EAN</th><th>Shelf</th><th>Stock</th><th>Website</th><th>Weight · box</th><th>Vendor · lead</th><th>Labels</th><th></th></tr>
     ${A.items.map(i => `<tr style="${i.active ? '' : 'opacity:.45'}"><td><div class="nmc">${i.image ? `<img class="th" loading="lazy" src="${esc(thumb(i.image))}" alt="">` : '<div class="th"></div>'}<div><b>${esc(i.name)}</b>${i.variant ? `<div class="m">${esc(i.variant)}</div>` : ''}${i.price ? `<div class="m">${rs(i.price)}</div>` : ''}${i.bundle ? `<div class="chip">gift set: ${esc(i.bundle.map(b => b.qty + '× ' + itemName(b.sku)).join(' + '))}</div>` : ''}</div></div></td>
       <td>${esc(i.sku)}<div class="m">${esc(i.ean || '')}</div></td><td>${esc(i.shelf || '—')}</td><td>${i.bundle ? '—' : `<b>${i.stock}</b><div class="m">${i.reserved} promised</div>`}</td><td>${i.bundle ? '—' : webChip(i)}</td>
       <td>${i.weight_g ? i.weight_g + ' g' : '—'}<div class="m">${i.box_l ? `${i.box_l}×${i.box_b}×${i.box_h}` : ''}</div></td><td>${esc(i.vendor || '—')}<div class="m">${i.lead_days} d lead</div></td>
-      <td><input type="number" min="0" value="0" data-lbl="${esc(i.sku)}" style="width:64px"></td><td><button data-ed="${esc(i.sku)}">Edit</button></td></tr>`).join('') || '<tr><td colspan="9" class="m">No items yet — add them from the website, or create one by hand.</td></tr>'}</table></div>`;
+      <td><input type="number" min="0" value="0" data-lbl="${esc(i.sku)}" style="width:64px"></td><td class="row" style="flex-wrap:nowrap"><button data-lab="${esc(i.sku)}" title="Labels">🏷${i.label_internal ? '<span style="color:var(--ok)"> ✓</span>' : ''}${i.label_amazon ? ' <span class="chip" style="font-size:10px">AMZ</span>' : ''}</button><button data-ed="${esc(i.sku)}">Edit</button></td></tr>`).join('') || '<tr><td colspan="9" class="m">No items yet — add them from the website, or create one by hand.</td></tr>'}</table></div>`;
   countUp(view());
   $('impBtn').onclick = async () => { const t = ptoast('Importing from Shopify…'); t.set(30, 100); try { const r = await adm('rs_import', { tag: $('impTag').value.trim() }); t.done(`${r.added.length} item(s) added`); tItems(); } catch (e) { t.done(e.message, 'bad'); } };
   $('newItem').onclick = () => editItem({});
   $('addWeb').onclick = addFromSite;
   $('syncWeb').onclick = () => syncNow(null);
   view().querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editItem(A.items.find(i => i.sku === b.dataset.ed)));
+  view().querySelectorAll('[data-lab]').forEach(b => b.onclick = () => labelItem(A.items.find(i => i.sku === b.dataset.lab)));
   $('lblPrint').onclick = () => printLabels([...view().querySelectorAll('[data-lbl]')].map(x => ({ it: A.items.find(i => i.sku === x.dataset.lbl), n: +x.value || 0 })).filter(x => x.n > 0), $('lblFmt').value);
 }
 function editItem(i) {
@@ -700,6 +701,43 @@ function addFromSite() {
   }, null, 'wide');
 }
 // One label per piece: EAN-13 bars, a QR of the same number, the name and the SKU
+
+// Our own item label, 50 × 25 mm: the barcode across the top, the item name underneath, the SKU small
+function labelSvg(it) {
+  const b = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  try { JsBarcode(b, it.ean, { format: 'EAN13', height: 46, width: 1.6, fontSize: 13, margin: 0, flat: true }); } catch (e) { JsBarcode(b, it.ean || it.sku, { format: 'CODE128', height: 46, width: 1.3, fontSize: 13, margin: 0 }); }
+  const bw = +b.getAttribute('width') || 160, bh = +b.getAttribute('height') || 60, W = 200, H = 100, sc = Math.min(184 / bw, 62 / bh);
+  const nm = String([it.name, it.variant].filter(Boolean).join(' · ')), fs = nm.length > 26 ? 9.5 : nm.length > 20 ? 11 : 12.5;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="50mm" height="25mm" style="display:block;background:#fff"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(${(W - bw * sc) / 2},4) scale(${sc})">${b.innerHTML}</g><text x="${W / 2}" y="${H - 18}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${fs}" fill="#000">${esc(nm)}</text><text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8" fill="#333">${esc(it.sku)}</text></svg>`;
+}
+function labelPng(it) {
+  return new Promise((res, rej) => { const img = new Image(), c = document.createElement('canvas'); c.width = 600; c.height = 300;
+    img.onload = () => { const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 300); g.drawImage(img, 0, 0, 600, 300); res(c.toDataURL('image/png')); };
+    img.onerror = rej; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(labelSvg(it).replace('width="50mm" height="25mm"', 'width="600" height="300"')); });
+}
+const fileData = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+function labelItem(it) {
+  modal(`<h3>🏷 Labels · ${esc(it.name)}</h3>
+    <div class="card" style="margin:0 0 10px"><b>Our label</b> <span class="m">barcode on top, name below · 50 × 25 mm</span>
+      <div style="border:1px dashed var(--line);border-radius:8px;padding:8px;margin:8px 0;display:flex;justify-content:center;background:#fff">${labelSvg(it).replace('width="50mm" height="25mm"', 'width="300" height="150"')}</div>
+      <div class="row"><input type="number" min="1" value="1" id="lbN" style="width:70px"><button class="a" id="lbPrint">Print</button><button id="lbDl">⬇ Download PNG</button><span class="sp"></span><button class="p" id="lbSave">${it.label_internal ? 'Save again' : 'Save to item'}</button></div>
+      ${it.label_internal ? `<div class="m" style="margin-top:6px">✓ Saved ${it.label_saved_at ? fmtD(it.label_saved_at) : ''} · <a href="#" id="lbOpen">open saved</a></div>` : ''}</div>
+    <div class="card" style="margin:0"><b>Amazon label</b> <span class="m">upload the FNSKU label Amazon generates (PDF, PNG or JPG)</span>
+      <div class="row" style="margin-top:8px"><input id="azF" placeholder="FNSKU e.g. X00ABC1234" value="${esc(it.amazon_fnsku || '')}" style="width:170px"><input type="file" id="azFile" accept="application/pdf,image/png,image/jpeg"><button class="p" id="azSave">Upload</button></div>
+      ${it.label_amazon ? `<div class="row" style="margin-top:8px"><span class="chip ok">saved</span><span class="m">${esc(it.amazon_fnsku || '')}</span><span class="sp"></span><button id="azOpen">Open / print</button></div>` : '<div class="m" style="margin-top:6px">None saved yet.</div>'}</div>
+    <div class="row" style="margin-top:12px"><span class="sp"></span><button data-close>Close</button></div>`, (m, close) => {
+    const q = x => m.querySelector(x);
+    q('#lbPrint').onclick = () => buildLabels([{ it, n: Math.max(1, +q('#lbN').value || 1) }], 'thermal');
+    q('#lbDl').onclick = async () => { const a = document.createElement('a'); a.href = await labelPng(it); a.download = `${it.sku}-label.png`; a.click(); };
+    q('#lbSave').onclick = async e => { e.target.disabled = true; try { await adm('rs_label_save', { sku: it.sku, kind: 'internal', data: await labelPng(it) }); toast('Label saved to ' + it.name, 'ok'); close(); await loadItems(); tItems(); } catch (er) { toast(er.message, 'bad'); e.target.disabled = false; } };
+    const open = async kind => { try { const r = await adm('rs_label_get', { sku: it.sku, kind }); window.open(r.url, '_blank'); } catch (er) { toast(er.message, 'bad'); } };
+    if (q('#lbOpen')) q('#lbOpen').onclick = e => { e.preventDefault(); open('internal'); };
+    if (q('#azOpen')) q('#azOpen').onclick = () => open('amazon');
+    q('#azSave').onclick = async e => { const f = q('#azFile').files[0]; if (!f) return toast('Choose the Amazon label file', 'bad');
+      e.target.disabled = true; try { await adm('rs_label_save', { sku: it.sku, kind: 'amazon', fnsku: q('#azF').value.trim(), data: await fileData(f) }); toast('Amazon label saved', 'ok'); close(); await loadItems(); tItems(); } catch (er) { toast(er.message, 'bad'); e.target.disabled = false; } };
+  });
+}
+
 function printLabels(list, fmt) {
   if (!list.length) return warn('Set a number of labels on at least one item');
   const total = list.reduce((a, x) => a + x.n, 0), t = ptoast(`Preparing ${total} label(s)…`); t.set(40, 100);
@@ -709,6 +747,7 @@ function buildLabels(list, fmt) {
   const labs = []; list.forEach(x => { for (let k = 0; k < x.n; k++) labs.push(x.it); });
   const svgFor = ean => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); try { JsBarcode(s, ean, { format: 'EAN13', height: 34, width: 1.4, fontSize: 11, margin: 0, flat: true }); } catch (e) { JsBarcode(s, ean, { format: 'CODE128', height: 34, width: 1.2, fontSize: 11, margin: 0 }); } return s.outerHTML; };
   const qrFor = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 2, margin: 0 }); };
+  if (fmt !== 'qr' && fmt !== 'a4') return printHtml(`<style>@page{size:50mm 25mm;margin:0}.lbn{break-after:page}</style>${labs.map(it => `<div class="lbn">${labelSvg(it)}</div>`).join('')}`);
   const one = it => `<div class="lb"><div class="qr">${qrFor(it.ean)}</div><div class="tx"><b>${esc(it.name)}</b>${it.variant ? `<span>${esc(it.variant)}</span>` : ''}<span class="sku">${esc(it.sku)}</span><div class="bc">${svgFor(it.ean)}</div></div></div>`;
   const css = fmt === 'a4'
     ? '@page{size:A4;margin:10mm 7mm}.sheet{display:grid;grid-template-columns:repeat(3,63.5mm);grid-auto-rows:33.9mm;gap:0 2.5mm}.lb{padding:2mm}'
