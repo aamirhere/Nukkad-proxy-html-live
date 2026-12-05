@@ -85,6 +85,14 @@ tr{transition:background .2s}tr:hover>td{background:#fdf9f3}
 .wfoot{position:sticky;bottom:-18px;background:#fff;padding:12px 0 2px;margin-top:10px;border-top:1px solid var(--line)}
 .link{background:none;border:0;padding:2px 0;color:var(--accent);font-weight:800;font-size:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* sales */
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.kp div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kp b{display:block;font-size:24px;font-weight:800;line-height:1.1}.kp span{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.kp small{display:block;font-size:12px;color:var(--ink2)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:6px 0 2px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ch{width:100%;overflow-x:auto}.ch svg{display:block}
+.bar2{height:8px;border-radius:5px;background:#f1e7d9;overflow:hidden;display:flex;min-width:80px}.bar2 i{display:block;height:100%}
+tr.dy{cursor:pointer}tr.dy:hover td{background:#fbf6ee}tr.dy.on td{background:#fff4d6}
+.oc{border-top:1px solid var(--line);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.oc b{min-width:70px}
 </style>
 </head><body>
 <header>
@@ -110,7 +118,7 @@ tr{transition:background .2s}tr:hover>td{background:#fdf9f3}
 
 <main id="adminDoor" class="hide">
   <div class="tabs" id="aTabs">
-    <button data-t="orders" class="on">Orders</button><button data-t="items">Items &amp; labels</button><button data-t="stock">Stock</button><button data-t="pos">Vendor POs</button><button data-t="plan">Planning</button><button data-t="close">Day close</button><button data-t="settings">Settings</button>
+    <button data-t="sales">📈 Sales</button><button data-t="orders" class="on">Orders</button><button data-t="items">Items &amp; labels</button><button data-t="stock">Stock</button><button data-t="pos">Vendor POs</button><button data-t="plan">Planning</button><button data-t="close">Day close</button><button data-t="settings">Settings</button>
   </div>
   <div id="aView"></div>
 </main>
@@ -411,7 +419,65 @@ $('camBtn').onclick = async () => {
 // ═════════════════════════ ADMIN ═════════════════════════
 let curTab = 'orders', A = { orders: [], items: [], filter: 'open', sel: new Set() };
 document.querySelectorAll('#aTabs button').forEach(b => b.onclick = () => aTab(b.dataset.t));
-function aTab(t) { curTab = t; $('aView').classList.remove('noanim'); delete $('aView').dataset.k; document.querySelectorAll('#aTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ({ orders: tOrders, items: tItems, stock: tStock, pos: tPos, plan: tPlan, close: tClose, settings: tSettings })[t](); }
+
+// ── sales: every sabr · shukr order since launch, split into combos and single pieces ──
+const SC = ['#d4541f', '#1f3a2b', '#b8893a', '#6f8f72', '#8a5418', '#3b6ea5', '#a23b72', '#9c8a76', '#2e8b57', '#c77d2e'];
+let _sales = null, _sDay = null;
+async function tSales() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const r = JSON.parse(ls.get('rs_sales_r') || 'null') || { since: '2026-11-23', until: today };
+  loading(); try { _sales = await adm('rs_sales', r); } catch (e) { return fail(e); }
+  drawSales();
+}
+function salesRange(since, until) { ls.set('rs_sales_r', JSON.stringify({ since, until })); _sDay = null; tSales(); }
+function drawSales() {
+  const d = _sales, T = d.total, nm = Object.fromEntries(d.items.map(i => [i.sku, i.name]));
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), ago = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const skus = Object.keys(T.units).filter(k => !/^SS-TOTE-/.test(k)).sort((a, b) => T.units[b] - T.units[a]);
+  const col = Object.fromEntries(skus.map((k, i) => [k, SC[i % SC.length]]));
+  const pcs = skus.reduce((x, k) => x + T.units[k], 0), cmb = Object.values(T.combos).reduce((x, n) => x + n, 0);
+  const days = d.days.filter((x, i) => x.orders || i >= d.days.findIndex(y => y.orders));
+  // stacked daily bars, one colour per item
+  const H = 180, bw = 22, gap = 8, W = Math.max(320, days.length * (bw + gap) + 40), mx = Math.max(1, ...days.map(x => skus.reduce((a, k) => a + (x.units[k] || 0), 0)));
+  const bars = days.map((x, i) => { let y = H; const X = 30 + i * (bw + gap); return skus.map(k => { const v = x.units[k] || 0; if (!v) return ''; const h = v / mx * (H - 10); y -= h; return `<rect x="${X}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" fill="${col[k]}"><title>${esc(nm[k] || k)} · ${v} on ${x.day}</title></rect>`; }).join('') + `<text x="${X + bw / 2}" y="${H + 14}" font-size="10" text-anchor="middle" fill="#9c8a76">${x.day.slice(8)}</text>` + (x.orders ? `<text x="${X + bw / 2}" y="${(y - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="#3a2b1d" font-weight="700">${skus.reduce((a, k) => a + (x.units[k] || 0), 0)}</text>` : ''); }).join('');
+  const cTypes = Object.keys(d.combo_labels);
+  view().innerHTML = `<div class="card row"><b>sabr · shukr sales</b><input type="date" id="sf" value="${esc(d.since)}"><span class="m">to</span><input type="date" id="st" value="${esc(d.until)}">
+      <button onclick="salesRange($('sf').value,$('st').value)">Show</button><button onclick="salesRange('${today}','${today}')">Today</button><button onclick="salesRange('${ago(6)}','${today}')">7 days</button><button onclick="salesRange('2026-11-23','${today}')">Since launch</button>
+      <span class="sp"></span><span class="m">synced ${d.synced ? fmtD(d.synced) : '—'} · hourly</span><button onclick="syncNow()">↻ Sync now</button></div>
+    <div class="kp" style="margin-bottom:12px">
+      <div><span>Orders</span><b>${T.orders}</b><small>${T.cancelled} cancelled</small></div>
+      <div><span>Pieces sold</span><b>${pcs}</b><small>${skus.length} items</small></div>
+      <div><span>Combos</span><b>${cmb}</b><small>${T.combo_orders} orders had one</small></div>
+      <div><span>Single-piece orders</span><b>${T.single_orders}</b><small>no combo inside</small></div>
+      <div><span>Totes out</span><b>${T.totes}</b><small>free with combos</small></div>
+      <div><span>Mixed with quotes</span><b>${T.mixed}</b><small>${T.quote_units} quote pieces</small></div>
+    </div>
+    <div class="card"><b>Which piece sold more, day by day</b><div class="lg">${skus.map(k => `<span><i style="background:${col[k]}"></i>${esc(nm[k] || k)} ${T.units[k]}</span>`).join('')}</div>
+      <div class="ch"><svg width="${W}" height="${H + 20}" role="img" aria-label="Pieces sold per day">${bars}</svg></div></div>
+    <div class="grid2">
+      <div class="card"><b>Combos</b><table><tr><th>Combo</th><th>Sold</th></tr>${cTypes.map(t => `<tr><td>${esc(d.combo_labels[t])}</td><td class="b">${T.combos[t] || 0}</td></tr>`).join('')}<tr><td class="b">All combos</td><td class="b">${cmb}</td></tr></table></div>
+      <div class="card"><b>Each piece: in combos vs on its own</b><table><tr><th>Piece</th><th>Total</th><th>Combo</th><th>Alone</th><th></th></tr>${skus.map(k => `<tr><td>${esc(nm[k] || k)}<div class="m">${esc(k)}</div></td><td class="b">${T.units[k]}</td><td>${T.in_combo[k] || 0}</td><td>${T.single[k] || 0}</td><td><div class="bar2"><i style="width:${(T.in_combo[k] || 0) / T.units[k] * 100}%;background:${col[k]}"></i><i style="width:${(T.single[k] || 0) / T.units[k] * 100}%;background:${col[k]};opacity:.35"></i></div></td></tr>`).join('')}</table><div class="m">Dark = in a combo, light = bought alone. Totes are counted in the combos.</div></div>
+    </div>
+    <div class="card"><b>Day by day</b> <span class="m">tap a day to review its orders</span><div class="tw"><table><tr><th>Day</th><th>Orders</th><th>Combos</th>${skus.map(k => `<th title="${esc(nm[k] || k)}">${esc((nm[k] || k).replace(/ desk word| tray/i, ''))}</th>`).join('')}<th>Totes</th><th>Mixed</th></tr>
+      ${days.slice().reverse().map(x => `<tr class="dy${_sDay === x.day ? ' on' : ''}" onclick="salesDay('${x.day}')"><td class="b">${new Date(x.day + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</td><td>${x.orders}${x.cancelled ? ` <span class="m">+${x.cancelled}✕</span>` : ''}</td><td>${cTypes.filter(t => x.combos[t]).map(t => `<span class="chip">${esc(d.combo_labels[t].replace(' + tote', '').replace('Desk words ', ''))} ${x.combos[t]}</span>`).join(' ') || '<span class="m">—</span>'}</td>${skus.map(k => `<td>${x.units[k] ? `<b>${x.units[k]}</b>${x.in_combo[k] ? `<span class="m"> (${x.in_combo[k]}c)</span>` : ''}` : '<span class="m">·</span>'}</td>`).join('')}<td>${x.totes || '·'}</td><td>${x.mixed || '·'}</td></tr>`).join('')}</table></div>
+      <div class="m">(2c) = 2 of them went in combos.</div></div>
+    <div id="sDay"></div>`;
+  if (_sDay) salesDay(_sDay);
+}
+function salesDay(day) {
+  _sDay = day; document.querySelectorAll('tr.dy').forEach(r => r.classList.toggle('on', r.getAttribute('onclick').includes(day)));
+  const d = _sales, nm = Object.fromEntries(d.items.map(i => [i.sku, i.name])), os = d.orders.filter(o => o.day === day);
+  $('sDay').innerHTML = `<div class="card"><b>Orders on ${new Date(day + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b> <span class="chip">${os.length}</span>
+    ${os.map(o => `<div class="oc"><b>${esc(o.order_name)}</b><span class="m">${new Date(o.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · ${esc(o.city || '')} · ${o.payment === 'cod' ? 'COD' : 'Prepaid'} · ₹${Math.round(o.total).toLocaleString('en-IN')}</span>
+      ${o.combos.map(c => `<span class="chip ok">${esc(c.label)}${c.count > 1 ? ' ×' + c.count : ''}</span>`).join('')}
+      ${Object.entries(o.single).map(([k, n]) => `<span class="chip">${esc(nm[k] || k)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}
+      ${o.quotes.map(q => `<span class="chip warn">🖌 ${esc(q.name)}${q.qty > 1 ? ' ×' + q.qty : ''}</span>`).join('')}
+      <span class="sp"></span><span class="chip ${o.status === 'open' ? 'warn' : 'ok'}">${o.status}</span></div>`).join('') || '<div class="m">No orders.</div>'}</div>`;
+  $('sDay').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function syncNow() { try { await adm('rs_sync', { days: 2 }); toast('Synced'); } catch (e) { toast(e.message); } tSales(); }
+
+function aTab(t) { curTab = t; $('aView').classList.remove('noanim'); delete $('aView').dataset.k; document.querySelectorAll('#aTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ({ sales: tSales, orders: tOrders, items: tItems, stock: tStock, pos: tPos, plan: tPlan, close: tClose, settings: tSettings })[t](); }
 const view = () => $('aView');
 const loading = (rows = 6) => { view().classList.remove('noanim'); view().innerHTML = `<div class="card row"><div class="sk" style="height:20px;width:30%"></div><span class="sp"></span><div class="sk" style="height:30px;width:120px"></div></div><div class="card">${Array.from({ length: rows }, (_, i) => `<div class="row" style="margin:14px 0"><div class="sk" style="width:42px;height:42px"></div><div style="flex:1"><div class="sk" style="height:13px;width:${70 - (i % 3) * 15}%"></div><div class="sk" style="height:10px;width:${40 - (i % 2) * 12}%;margin-top:7px"></div></div></div>`).join('')}</div>`; };
 const fail = e => { view().innerHTML = `<div class="card" style="color:var(--bad)">${esc(e.message)}</div>`; };
