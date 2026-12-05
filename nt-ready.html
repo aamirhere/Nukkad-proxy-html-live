@@ -498,7 +498,7 @@ const STATUS = { to_book: ['To book', 'warn'], waiting: ['Waiting for quote', ''
 async function tOrders(sync) {
   if (!A.orders.length || sync) loading(8);
   if (sync && A.orders.length) toast('Syncing orders from Shopify…', '', 1600);
-  try { const d = await adm('rs_orders', { sync: sync !== false }); A.orders = d.orders; if (!A.items.length) await loadItems(); } catch (e) { return fail(e); }
+  try { const d = await adm('rs_orders', { sync: sync === true, days: 2 }); A.orders = d.orders; if (!A.items.length) await loadItems(); } catch (e) { return fail(e); }
   renderOrders();
 }
 function renderOrders() {
