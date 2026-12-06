@@ -806,17 +806,22 @@ async function loadSaleDay(force) {
 }
 // minutes left in the Indian day, ticking on the page's own clock
 let _sdHour = -1;
-function sdTick() { const ist = new Date(Date.now() + 330 * 60000), left = 1440 - (ist.getUTCHours() * 60 + ist.getUTCMinutes()); const el = document.getElementById('sdLeft'); if (el) el.textContent = `⏳ ${Math.floor(left / 60)}h ${String(left % 60).padStart(2, '0')}m left today · ${60 - ist.getUTCMinutes()} min left in this hour`; const hl = document.getElementById('sdHourLeft'); if (hl) hl.textContent = `${60 - ist.getUTCMinutes()} min left`; if (_sdHour >= 0 && _sdHour !== ist.getUTCHours() && _sdB) renderSaleBench(); _sdHour = ist.getUTCHours(); }
+let _sdToday = istToday();
+function sdTick() { if (istToday() !== _sdToday) { _sdToday = istToday(); sdBenchLoad(); } const ist = new Date(Date.now() + 330 * 60000), left = 1440 - (ist.getUTCHours() * 60 + ist.getUTCMinutes()); const el = document.getElementById('sdLeft'); if (el) el.textContent = `⏳ ${Math.floor(left / 60)}h ${String(left % 60).padStart(2, '0')}m left today · ${60 - ist.getUTCMinutes()} min left in this hour`; const hl = document.getElementById('sdHourLeft'); if (hl) hl.textContent = `${60 - ist.getUTCMinutes()} min left`; if (_sdHour >= 0 && _sdHour !== ist.getUTCHours() && _sdB) renderSaleBench(); _sdHour = ist.getUTCHours(); }
 setInterval(sdTick, 30000);
 let _sdNarrow = window.innerWidth < 760; window.addEventListener('resize', () => { const n = window.innerWidth < 760; if (n !== _sdNarrow) { _sdNarrow = n; if (_sdB) renderSaleBench(); } });
 // The comparison table's columns: the server's default (sale days beside yesterday and today while a sale runs, else
 // yesterday and today) unless the owner has picked dates, which this browser remembers
-let _sdDays = null; try { _sdDays = JSON.parse(localStorage.getItem('nt_sd_days2') || 'null'); } catch {}
+// Picked days are kept as "N days back" when recent (so Today / Yesterday roll over at midnight) and as a fixed date
+// when older (a saved sale day stays that day). Old saves of plain dates are dropped: they froze the table on one day.
+const sdOff = d => Math.round((new Date(istToday() + 'T00:00:00Z') - new Date(d + 'T00:00:00Z')) / 864e5);
+const sdResolve = a => a.map(x => typeof x === 'number' ? new Date(new Date(istToday() + 'T00:00:00Z').getTime() - x * 864e5).toISOString().slice(0, 10) : x);
+let _sdDays = null; try { localStorage.removeItem('nt_sd_days2'); const r = JSON.parse(localStorage.getItem('nt_sd_days3') || 'null'); if (Array.isArray(r) && r.length) _sdDays = r; } catch {}
 function sdBenchLoad() {
-  const body = { action: 'sale_bench' }; if (Array.isArray(_sdDays) && _sdDays.length) body.days = _sdDays;
+  const body = { action: 'sale_bench' }; if (Array.isArray(_sdDays) && _sdDays.length) body.days = sdResolve(_sdDays);
   return api(body).then(b => { _sdB = b; renderSaleBench(); }).catch(e => { document.getElementById('sdBench').innerHTML = `<div class="warn">${esc(e.message)}</div>`; });
 }
-function sdDaysSet(days) { _sdDays = days; try { if (days) localStorage.setItem('nt_sd_days2', JSON.stringify(days)); else localStorage.removeItem('nt_sd_days2'); } catch {} document.getElementById('sdBench').style.opacity = '.5'; sdBenchLoad().then(() => { document.getElementById('sdBench').style.opacity = ''; }); }
+function sdDaysSet(days) { _sdDays = days ? days.map(d => { const o = sdOff(d); return o >= 0 && o <= 14 ? o : d; }) : null; try { if (_sdDays) localStorage.setItem('nt_sd_days3', JSON.stringify(_sdDays)); else localStorage.removeItem('nt_sd_days3'); } catch {} document.getElementById('sdBench').style.opacity = '.5'; sdBenchLoad().then(() => { document.getElementById('sdBench').style.opacity = ''; }); }
 function sdDay(i, v) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return; const days = (_sdB.cols || []).map(c => c.key); days[i] = v; sdDaysSet(days); }
 function sdDayAdd() { const days = (_sdB.cols || []).map(c => c.key); if (days.length >= 4) return; const last = days[days.length - 1] || _sdB.today; const d = new Date(last + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); days.push(d.toISOString().slice(0, 10)); sdDaysSet(days); }
 function sdDayRemove(i) { const days = (_sdB.cols || []).map(c => c.key); if (days.length <= 1) return; days.splice(i, 1); sdDaysSet(days); }
