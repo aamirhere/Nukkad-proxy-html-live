@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Broadcasts · NukkadTales</title>
+<style>
+  :root { --accent:#d4541f; --ink:#3a2b1d; --ink2:#6f5b46; --muted:#9c8a76; --line:#e9ddca; --ff:Fraunces,Georgia,serif; --fb:Nunito,'Helvetica Neue',sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--fb); color:var(--ink); background:#fdf5ec; }
+  header { padding:18px 22px; border-bottom:3px solid var(--accent); background:#fff; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  h1 { font-family:var(--ff); font-size:22px; margin:0; }
+  .badge { padding:4px 10px; border-radius:20px; font-size:12px; font-weight:700; }
+  .test { background:#fff3cd; color:#7a5b00; } .live { background:#fde2d9; color:#a3300c; }
+  main { max-width:1000px; margin:0 auto; padding:20px; display:grid; gap:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
+  h2 { font-family:var(--ff); font-size:17px; margin:0 0 12px; }
+  label { font-size:13px; color:var(--ink2); display:block; margin:10px 0 4px; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .chips label { display:inline-flex; gap:6px; align-items:center; margin:4px 10px 4px 0; color:var(--ink); }
+  button { font:inherit; font-weight:700; border:0; border-radius:8px; padding:9px 16px; cursor:pointer; background:var(--ink); color:#fff; }
+  button.primary { background:var(--accent); } button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  .muted { color:var(--muted); font-size:13px; }
+  .stat { font-size:28px; font-family:var(--ff); }
+  .err { color:#a3300c; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; }
+  .overlay.on { display:flex; }
+  .modal { background:#fff; border-radius:16px; padding:22px; width:min(420px,92vw); }
+</style>
+</head>
+<body>
+<header>
+  <h1>WhatsApp Broadcasts</h1>
+  <span id="mode" class="badge test">…</span>
+  <span id="cfgNote" class="muted"></span>
+</header>
+<main>
+  <section class="card">
+    <h2>1 · Segment</h2>
+    <div class="chips" id="groups"></div>
+    <div class="row">
+      <div><label>Order date from</label><input type="date" id="from"></div>
+      <div><label>to</label><input type="date" id="to"></div>
+    </div>
+    <div class="chips" style="margin-top:8px">
+      <label><input type="checkbox" id="exOther" checked> Exclude orders with other items (diary / wooden quotes)</label>
+      <label><input type="checkbox" id="exDel" checked> Exclude delivered orders</label>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="btnPreview">Preview list</button><span id="pvMsg" class="muted"></span></div>
+    <div id="pvOut" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Message</h2>
+    <div class="row">
+      <div><label>Template</label><select id="auto"></select></div>
+      <div><label>Broadcast name</label><input id="bname" placeholder="e.g. Delay apology 9-13 Dec"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label>Test number (10 digits)</label><input id="tphone" placeholder="98xxxxxxxx"></div>
+      <button class="ghost" id="btnTest">Send test to this number</button>
+      <span id="tMsg" class="muted"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Send</h2>
+    <div class="row">
+      <div><label>When</label><select id="when"><option value="now">Now</option><option value="later">Schedule</option></select></div>
+      <div id="atWrap" style="display:none"><label>Date &amp; time (IST)</label><input type="datetime-local" id="at"></div>
+      <button class="primary" id="btnQueue" disabled>Review &amp; send</button>
+    </div>
+    <p class="muted">Preview the list first. Sending is blocked if the count changes between preview and send.</p>
+  </section>
+
+  <section class="card">
+    <h2>Broadcasts</h2>
+    <div id="jobs" class="muted">Loading…</div>
+  </section>
+</main>
+
+<div class="overlay" id="ov"><div class="modal">
+  <h2>Confirm broadcast</h2>
+  <p id="cfText"></p>
+  <div class="row"><button class="primary" id="cfYes">Yes, send</button><button class="ghost" id="cfNo">Cancel</button></div>
+</div></div>
+
+<script>
+const API = location.hostname.startsWith('whatsapp-system--')
+  ? 'https://whatsapp-system--cozy-dieffenbachia-95eb4b.netlify.app/.netlify/functions/nt-whatsapp'
+  : 'https://cozy-dieffenbachia-95eb4b.netlify.app/.netlify/functions/nt-whatsapp';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+let CFG = null, LAST = null;
+
+async function getToken() {
+  let t = sessionStorage.getItem('nt_admin_token');
+  if (t) return t;
+  const pw = prompt('Admin password');
+  if (!pw) return null;
+  const r = await fetch(API.replace('nt-whatsapp', 'nt-admin-token'), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ password: pw }) });
+  const d = await r.json();
+  if (!d.token) { alert(d.error || 'Login failed'); return null; }
+  sessionStorage.setItem('nt_admin_token', d.token);
+  return d.token;
+}
+async function api(payload) {
+  const token = await getToken();
+  if (!token) throw new Error('Not logged in');
+  const r = await fetch(API, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ ...payload, token }) });
+  const d = await r.json().catch(() => ({ error: 'Bad response ' + r.status }));
+  if (r.status === 401) sessionStorage.removeItem('nt_admin_token');
+  if (!r.ok) throw new Error(d.error || d.body || ('HTTP ' + r.status));
+  return d;
+}
+function filters() {
+  return {
+    groups: [...document.querySelectorAll('#groups input:checked')].map(i => i.value),
+    from: $('from').value, to: $('to').value,
+    excludeOther: $('exOther').checked, excludeDelivered: $('exDel').checked,
+  };
+}
+function invalidate() { LAST = null; $('btnQueue').disabled = true; }
+
+async function loadConfig() {
+  CFG = await api({ action: 'config' });
+  $('mode').className = 'badge ' + (CFG.live ? 'live' : 'test');
+  $('mode').textContent = CFG.live ? 'LIVE — sends to customers' : 'TEST MODE — sends only to the test number';
+  const miss = [];
+  if (!CFG.api_key_set) miss.push('DELIGHTCHAT_API_KEY');
+  if (!CFG.live && !CFG.test_phone_set) miss.push('NT_WA_TEST_PHONE');
+  $('cfgNote').textContent = miss.length ? 'Missing in Netlify env: ' + miss.join(', ') : '';
+  $('groups').innerHTML = Object.entries(CFG.groups).map(([k, l]) => `<label><input type="checkbox" value="${k}"> ${esc(l)}</label>`).join('');
+  $('auto').innerHTML = Object.entries(CFG.automations).map(([k, a]) => `<option value="${k}">${esc(a.label)}</option>`).join('');
+  document.querySelectorAll('#groups input, #from, #to, #exOther, #exDel').forEach(el => el.addEventListener('change', invalidate));
+}
+
+$('btnPreview').onclick = async () => {
+  $('pvMsg').textContent = 'Building list from Shopify…'; $('pvOut').innerHTML = ''; invalidate();
+  try {
+    const f = filters();
+    const d = await api({ action: 'preview', filters: f });
+    LAST = { filters: f, count: d.count };
+    const sk = d.skipped;
+    $('pvMsg').textContent = '';
+    $('pvOut').innerHTML = `<div class="stat">${d.count} customers</div>
+      <p class="muted">${d.scanned} orders scanned · skipped: ${sk.not_in_group} other products, ${sk.other_items} had diary/quotes, ${sk.delivered} delivered, ${sk.cancelled} cancelled, ${sk.no_phone} no phone</p>
+      <table><tr><th>Name</th><th>Phone</th><th>Orders</th></tr>${d.sample.map(r => `<tr><td>${esc(r.first_name || '—')}</td><td>${esc(r.phone)}</td><td>${esc(r.orders.join(', '))}</td></tr>`).join('')}</table>
+      ${d.count > d.sample.length ? `<p class="muted">Showing first ${d.sample.length}</p>` : ''}`;
+    $('btnQueue').disabled = d.count === 0;
+  } catch (e) { $('pvMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+
+$('btnTest').onclick = async () => {
+  $('tMsg').textContent = 'Sending…';
+  try { await api({ action: 'test_send', automation: $('auto').value, phone: $('tphone').value }); $('tMsg').textContent = 'Sent. Check WhatsApp.'; }
+  catch (e) { $('tMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+
+$('when').onchange = () => { $('atWrap').style.display = $('when').value === 'later' ? '' : 'none'; };
+
+$('btnQueue').onclick = () => {
+  if (!LAST) return;
+  const later = $('when').value === 'later';
+  const when = later ? ($('at').value ? new Date($('at').value).toLocaleString('en-IN') : '(pick a time)') : 'now';
+  const tmpl = $('auto').selectedOptions[0]?.textContent;
+  $('cfText').innerHTML = CFG.live
+    ? `Send <b>${esc(tmpl)}</b> to <b>${LAST.count} customers</b>, ${esc(when)}?`
+    : `Test mode: this will send <b>${esc(tmpl)}</b> to the <b>test number only</b> (the list has ${LAST.count}), ${esc(when)}.`;
+  $('ov').classList.add('on');
+};
+$('cfNo').onclick = () => $('ov').classList.remove('on');
+$('cfYes').onclick = async () => {
+  $('ov').classList.remove('on');
+  const later = $('when').value === 'later';
+  if (later && !$('at').value) { alert('Pick a date and time'); return; }
+  try {
+    const d = await api({ action: 'queue', automation: $('auto').value, name: $('bname').value || $('auto').selectedOptions[0]?.textContent,
+      filters: LAST.filters, expected_count: LAST.count, run_at: later ? new Date($('at').value).toISOString() : null });
+    if (!later) await api({ action: 'run_now', id: d.id }).catch(() => {});
+    invalidate(); loadJobs();
+  } catch (e) { alert(e.message); }
+};
+
+async function loadJobs() {
+  try {
+    const { jobs } = await api({ action: 'jobs' });
+    if (!jobs.length) { $('jobs').textContent = 'No broadcasts yet.'; return; }
+    $('jobs').innerHTML = `<table><tr><th>#</th><th>Name</th><th>When</th><th>Status</th><th>List</th><th>Sent</th><th></th></tr>${jobs.map(j => {
+      const r = j.results || {};
+      const act = j.status === 'scheduled' ? `<button class="ghost" onclick="cancelJob(${j.id})">Cancel</button>`
+        : j.status === 'sending' ? `<button class="ghost" onclick="runJob(${j.id})">Continue</button>` : '';
+      return `<tr><td>${j.id}</td><td>${esc(j.name)}${j.test_mode ? ' <span class="badge test">test</span>' : ''}</td><td>${new Date(j.run_at).toLocaleString('en-IN')}</td>
+        <td>${esc(j.status)}</td><td>${j.segment_count ?? ''}</td><td>${r.ok || 0} ok${r.fail ? ` · <span class="err">${r.fail} failed</span>` : ''}</td><td>${act}</td></tr>`;
+    }).join('')}</table>`;
+  } catch (e) { $('jobs').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+async function cancelJob(id) { if (confirm('Cancel broadcast #' + id + '?')) { await api({ action: 'cancel', id }).catch(e => alert(e.message)); loadJobs(); } }
+async function runJob(id) { await api({ action: 'run_now', id }).catch(e => alert(e.message)); loadJobs(); }
+
+(async () => {
+  const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  $('from').value = t; $('to').value = t;
+  try { await loadConfig(); loadJobs(); } catch (e) { $('cfgNote').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+})();
+</script>
+</body>
+</html>
