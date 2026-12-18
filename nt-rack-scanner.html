@@ -1852,7 +1852,9 @@ function bkGroupToggle(wrapId, gi, on) { document.querySelectorAll(`#${wrapId} t
 const bkSSRe = /sabr\s*·\s*shukr\s+(diary|serving|essentials|valet|tote)|desk piece|chardi kala diary|tote bag|serving tray|essentials tray/i;
 let _bkHideSS = true;
 const bkRowSS = r => (r.items || []).some(it => bkSSRe.test(it.n || '')) || (r.products || []).some(p => bkSSRe.test(p.product || ''));
-function bkToggleSS() { _bkHideSS = !_bkHideSS; bkSplitDay(); if (_bkTab === 'ready') bkRenderReady(); else if (_bkTab === 'day') bkRenderDay(); }
+let _bkRowsSS = [];
+function bkSplitReady() { const all = [..._bkRows, ..._bkRowsSS]; _bkRowsSS = _bkHideSS ? all.filter(bkRowSS) : []; _bkRows = _bkHideSS ? all.filter(r => !bkRowSS(r)) : all; }
+function bkToggleSS() { _bkHideSS = !_bkHideSS; bkSplitDay(); bkSplitReady(); if (_bkTab === 'ready') bkRenderReady(); else if (_bkTab === 'day') bkRenderDay(); }
 function bkSplitDay() {
   if (!_bkDay) return;
   for (const k of ['website', 'amazon']) { const all = [...(_bkDay[k] || []), ...(_bkDay[k + '_ss'] || [])]; _bkDay[k + '_ss'] = _bkHideSS ? all.filter(bkRowSS) : []; _bkDay[k] = _bkHideSS ? all.filter(r => !bkRowSS(r)) : all; }
@@ -2048,12 +2050,12 @@ function bkTable(rows, idBase) {
 // Every order matched on the rack (any date) with no AWB yet, grouped by state and tier like the date list
 function bkRenderReady() {
   const el = document.getElementById('bkReady');
-  const cands = bkCandidates(), ssHidden = _bkHideSS ? bkCandidates(true).length - cands.length : 0;
+  const cands = bkCandidates(true);
   // the list is kept between visits: drop orders that left it, and check the ones matched since it was built
   if (_bkRows.length && !_bkBusy) {
     const want = new Set(cands.map(o => o.name));
-    _bkRows = _bkRows.filter(r => want.has(r.order_name) || (r.result && r.result.ok && !r.result.dry));
-    const have = new Set(_bkRows.map(r => r.order_name)), miss = [...want].filter(n => !have.has(n) && !_bkSeen.has(n));
+    _bkRows = _bkRows.filter(r => want.has(r.order_name) || (r.result && r.result.ok && !r.result.dry)); _bkRowsSS = _bkRowsSS.filter(r => want.has(r.order_name));
+    const have = new Set([..._bkRows, ..._bkRowsSS].map(r => r.order_name)), miss = [...want].filter(n => !have.has(n) && !_bkSeen.has(n));
     if (miss.length) setTimeout(() => bkPreview(miss), 0);
   }
   const dates = new Set(cands.map(o => o.date)).size;
@@ -2061,7 +2063,7 @@ function bkRenderReady() {
     <button class="bk-btn sec" onclick="bkPreview()" ${_bkBusy || !cands.length ? 'disabled' : ''}>↻ Refresh</button>
     <button class="bk-btn sec" onclick="bkPrintView(['bkReadyTbl'], this)" ${_bkRows.length ? '' : 'disabled'}>🖨 Labels of this list</button>
     <button class="bk-btn sec" data-newlabels onclick="bkNewLabels(this)" style="display:none">🖨 New labels</button>
-    <span id="bkReadyMsg" class="bk-m"></span> ${bkSSChip(ssHidden)}</div>
+    <span id="bkReadyMsg" class="bk-m"></span> ${bkSSChip(_bkRowsSS.length)}</div>
     <div class="bk-m">Tick the orders to book (or a state's header for all of it), check each courier, then use the bar at the bottom. Oldest first in each group · order date <span class="bk-age warn">4–5 days old</span> <span class="bk-age late">6+ days old</span></div></div>`
     + (_bkRows.length ? `<div id="bkReadyTbl">${bkGroupTable(_bkRows, 'bkReadyTbl', true)}</div>` : `<div class="empty-msg">${!cands.length ? 'Nothing matched and unbooked right now.' : _bkReadyTried && !_bkBusy ? 'Shipway details did not come back for these orders. Press ↻ Refresh to try again.' : 'Loading carrier, box and price for each order…'}</div>`);
   bkBindEdits('bkReadyTbl', _bkRows); bkPaintUnprinted();
@@ -2070,11 +2072,12 @@ function bkRenderReady() {
 let _bkReadyTried = false;
 const _bkSeen = new Set();
 async function bkPreview(only) {
-  const names = only || bkCandidates().map(o => o.name);
+  const names = only || bkCandidates(true).map(o => o.name);
   names.forEach(n => _bkSeen.add(n));
   if (!names.length || (only && _bkBusy)) return;
   _bkReadyTried = true;
-  const keep = only ? _bkRows.slice() : [];
+  const keep = only ? [..._bkRows, ..._bkRowsSS] : [];
+  if (!only) _bkRowsSS = [];
   _bkBusy = true; if (!only) { _bkRows = []; bkRenderReady(); }
   const msg = document.getElementById('bkReadyMsg');
   // the server answers what fits in its time budget and hands back the rest; a failed batch is retried once in
@@ -2099,7 +2102,7 @@ async function bkPreview(only) {
   if (skipped.length) toast(`${skipped.length} already booked in Shipway, left out: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? '…' : ''}`);
   out.unshift(...keep);
   out.sort((a, b) => (a.zone === b.zone ? 0 : a.zone === 'surface' ? -1 : 1) || (a.tier || 9) - (b.tier || 9) || (a.state || '').localeCompare(b.state || '') || String(bkOrderDate(a) || '').localeCompare(String(bkOrderDate(b) || '')) || a.order_name.localeCompare(b.order_name));
-  _bkRows = out; _bkBusy = false;
+  _bkRows = out; _bkRowsSS = []; bkSplitReady(); _bkBusy = false;
   if (_bkTab === 'ready') bkRenderReady();
 }
 // From the List: open the booking popup on one order, or on every matched unbooked order
@@ -2260,8 +2263,8 @@ function bkRenderSettings() {
     <table class="bk-tbl" id="bkBoxes"><thead><tr><th>Exactly pieces</th><th>L cm</th><th>B cm</th><th>H cm</th><th>kg</th><th></th></tr></thead><tbody>${(c.boxes || []).map(bkBoxRow).join('')}</tbody></table>
     <div class="bk-row"><button class="ftab" onclick="bkBoxAdd()">+ exception</button></div>
     <div class="bk-row"><span class="bk-m">Line items to ignore when counting pieces (regex):</span> <input type="text" data-s="skip_titles" value="${bkEsc(c.skip_titles)}" style="flex:1;min-width:200px"></div></div>
-    <div class="bk-card"><h4>Product sizes</h4><div class="bk-m">For pieces that are not quotes: trays, diaries, desk words, totes. Pick the product, enter its packed box and weight, then Save rules. An order with it gets the widest length and breadth, the heights stacked and the weights added; quotes in the same order keep the standard carton above.</div>
-    <div class="bk-wrap"><table class="bk-tbl" id="bkProds"><thead><tr><th>Product</th><th>L cm</th><th>B cm</th><th>H cm</th><th>kg</th><th></th></tr></thead><tbody>${(c.products || []).map(bkProdRow).join('')}</tbody></table></div><div class="bk-row"><button class="ftab" onclick="bkProdAdd()">+ product</button></div></div>
+    <div class="bk-card"><h4>Box and weight per item · sent to Shipway</h4><div class="bk-m">Pick an item, enter the box and weight it ships in, then Save rules. Any order with it is booked with that box and weight: the widest length and breadth, heights stacked, weights added. Items not listed use the standard carton above.</div>
+    <div class="bk-wrap"><table class="bk-tbl" id="bkProds"><thead><tr><th>Product</th><th>L cm</th><th>B cm</th><th>H cm</th><th>kg</th><th></th></tr></thead><tbody>${(c.products || []).map(bkProdRow).join('')}</tbody></table></div><div class="bk-row"><button class="ftab" onclick="bkProdAdd()">+ item</button></div></div>
     <div class="bk-row"><button class="bk-btn" onclick="bkSaveSettings(this)">Save rules</button> <button class="bk-btn sec" onclick="bkRefreshCarriers(this)">↻ Reload carriers from Shipway</button> <span id="bkSetMsg" class="bk-m"></span></div>`;
   if (_bkPlaces) bkAreaLists();
 }
@@ -2319,8 +2322,8 @@ function bkCourierRow(c) {
 }
 function bkCourierMove(btn, dir) { const row = btn.closest('tr'); const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling; if (!sib) return; if (dir < 0) sib.before(row); else sib.after(row); }
 function bkBoxRow(b) { return `<tr><td><input type="number" data-f="pieces" value="${b.pieces}" style="width:60px"></td><td><input type="number" data-f="l" value="${b.l}" style="width:60px"></td><td><input type="number" data-f="b" value="${b.b}" style="width:60px"></td><td><input type="number" data-f="h" value="${b.h}" style="width:60px"></td><td><input type="number" step="0.01" data-f="kg" value="${b.kg}" style="width:70px"></td><td><button class="ftab" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
-function bkProdTitles(cur) { const t = new Set(); for (const it of rackItems) if (it.quote) t.add(it.quote); for (const p of ((_bkCfg && _bkCfg.products) || [])) t.add(p.title); if (cur) t.add(cur); return [...t].sort((a, b) => (bkSSRe.test(b) - bkSSRe.test(a)) || a.localeCompare(b)); }
-function bkProdRow(p) { return `<tr data-prod><td><select data-f="title" style="max-width:260px"><option value="">— pick a product —</option>${bkProdTitles(p.title).map(t => `<option${t === p.title ? ' selected' : ''}>${bkEsc(t)}</option>`).join('')}</select></td><td><input type="number" data-f="l" value="${p.l || ''}" style="width:60px"></td><td><input type="number" data-f="b" value="${p.b || ''}" style="width:60px"></td><td><input type="number" data-f="h" value="${p.h || ''}" style="width:60px"></td><td><input type="number" step="0.01" data-f="kg" value="${p.kg || ''}" style="width:70px"></td><td><button class="ftab" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
+function bkProdTitles(cur) { const t = new Set(); for (const it of rackItems) if (it.quote) t.add(it.quote); for (const p of ((_bkCfg && _bkCfg.products) || [])) t.add(p.title); for (const x of ((_bkCfg && _bkCfg.product_titles) || [])) t.add(x); if (cur) t.add(cur); return [...t].sort((a, b) => (bkSSRe.test(b) - bkSSRe.test(a)) || a.localeCompare(b)); }
+function bkProdRow(p) { return `<tr data-prod><td><select data-f="title" style="max-width:260px"><option value="">— pick an item —</option>${bkProdTitles(p.title).map(t => `<option${t === p.title ? ' selected' : ''}>${bkEsc(t)}</option>`).join('')}</select></td><td><input type="number" data-f="l" value="${p.l || ''}" style="width:60px"></td><td><input type="number" data-f="b" value="${p.b || ''}" style="width:60px"></td><td><input type="number" data-f="h" value="${p.h || ''}" style="width:60px"></td><td><input type="number" step="0.01" data-f="kg" value="${p.kg || ''}" style="width:70px"></td><td><button class="ftab" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
 function bkProdAdd() { document.querySelector('#bkProds tbody').insertAdjacentHTML('beforeend', bkProdRow({})); }
 function bkBoxAdd() { document.querySelector('#bkBoxes tbody').insertAdjacentHTML('beforeend', bkBoxRow({ pieces: 1, l: 24, b: 18, h: 5, kg: 0.38 })); }
 async function bkSaveSettings(btn) {
