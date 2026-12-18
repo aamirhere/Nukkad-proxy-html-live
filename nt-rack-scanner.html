@@ -1805,7 +1805,7 @@ function bkRenderDay() {
       ${_bkDay ? `<button class="bk-btn sec" onclick="bkPrintView(['bkDayWeb','bkDayAmz'], this)">🖨 Labels of this date</button>` : ''}
       <button class="bk-btn sec" data-newlabels onclick="bkNewLabels(this)" style="display:none">🖨 New labels</button>
       <span id="bkDayMsg" class="bk-m">${_bkDay ? `${n} orders · ${ready} ready` : ''}</span> <span id="bkDayTotal" class="bk-total"></span></div>
-      ${_bkDay ? (() => { const all = [..._bkDay.website, ..._bkDay.amazon]; const c = { all: all.length, matched: all.filter(r => bkIsMatched(r) && !bkIsBooked(r)).length, unmatched: all.filter(r => !bkIsMatched(r) && !bkIsBooked(r)).length, booked: all.filter(bkIsBooked).length }; return `<div class="bk-row" style="margin-top:6px">${[['all', 'All'], ['matched', '✓ Matched, to book'], ['unmatched', 'Not yet matched'], ['booked', 'Booked']].map(([k, l]) => `<div class="ftab${_bkFilter === k ? ' active' : ''}" onclick="_bkFilter='${k}';bkRenderDay()">${l} ${c[k]}</div>`).join('')}</div>`; })() : ''}
+      ${_bkDay ? (() => { const all = [..._bkDay.website, ..._bkDay.amazon]; const c = { all: all.length, matched: all.filter(r => bkIsMatched(r) && !bkIsBooked(r)).length, unmatched: all.filter(r => !bkIsMatched(r) && !bkIsBooked(r)).length, booked: all.filter(bkIsBooked).length }; return `<div class="bk-row" style="margin-top:6px">${[['all', 'All'], ['matched', '✓ Matched, to book'], ['unmatched', 'Not yet matched'], ['booked', 'Booked']].map(([k, l]) => `<div class="ftab${_bkFilter === k ? ' active' : ''}" onclick="_bkFilter='${k}';bkRenderDay()">${l} ${c[k]}</div>`).join('')} ${bkSSChip((_bkDay.website_ss || []).length + (_bkDay.amazon_ss || []).length)}</div>`; })() : ''}
       <div class="bk-m">Groups run surface zone first, Delhi NCR on top, then each state by city tier. Tick a group header to select all of it; the header shows which courier the rules pick for COD and prepaid in that group.</div></div>
     ${_bkDay ? `<div class="bk-sec">🛒 Website · ${_bkDay.website.length}</div><div id="bkDayWeb">${_bkDay.website.length ? bkGroupTable(_bkDay.website, 'bkDayWeb') : '<div class="empty-msg">No website orders on this date.</div>'}</div>
     <div class="bk-sec">📦 Amazon · ${_bkDay.amazon.length}</div><div id="bkDayAmz">${_bkDay.amazon.length ? bkGroupTable(_bkDay.amazon, 'bkDayAmz') : '<div class="empty-msg">No Amazon orders on this date.</div>'}</div>` : '<div class="empty-msg">Pick a date and press Load.</div>'}`;
@@ -1816,6 +1816,7 @@ async function bkLoadDay(noSync) {
   const date = document.getElementById('bkDayInp').value; if (!date) return;
   _bkBusy = true; document.getElementById('bkDayMsg').textContent = 'loading…';
   try { _bkDay = await apiFetch({ action: 'booking_day', date }, API, 28000); } catch (e) { _bkDay = { date, website: [], amazon: [] }; alert(e.message); }
+  bkSplitDay();
   _bkBusy = false; bkRenderDay();
   if (!noSync) bkSyncDay(date);
 }
@@ -1847,15 +1848,25 @@ function bkGroupTable(rows, wrapId, all) {
 }
 function bkGroupToggle(wrapId, gi, on) { document.querySelectorAll(`#${wrapId} tr[data-g="${gi}"] [data-f=sel]`).forEach(c => { if (!c.disabled) c.checked = on; }); }
 // Orders the rack says are complete and that have no AWB yet
-function bkCandidates() {
+// sabr · shukr collection pieces (diaries, trays, desk words, totes) stay out of the booking lists until shown
+const bkSSRe = /sabr\s*·\s*shukr\s+(diary|serving|essentials|valet|tote)|desk piece|chardi kala diary|tote bag|serving tray|essentials tray/i;
+let _bkHideSS = true;
+const bkRowSS = r => (r.items || []).some(it => bkSSRe.test(it.n || '')) || (r.products || []).some(p => bkSSRe.test(p.product || ''));
+function bkToggleSS() { _bkHideSS = !_bkHideSS; bkSplitDay(); if (_bkTab === 'ready') bkRenderReady(); else if (_bkTab === 'day') bkRenderDay(); }
+function bkSplitDay() {
+  if (!_bkDay) return;
+  for (const k of ['website', 'amazon']) { const all = [...(_bkDay[k] || []), ...(_bkDay[k + '_ss'] || [])]; _bkDay[k + '_ss'] = _bkHideSS ? all.filter(bkRowSS) : []; _bkDay[k] = _bkHideSS ? all.filter(r => !bkRowSS(r)) : all; }
+}
+function bkSSChip(hidden) { return `<div class="ftab${_bkHideSS ? ' active' : ''}" onclick="bkToggleSS()" title="sabr · shukr collection orders">${_bkHideSS ? `Quotes only${hidden ? ` · ${hidden} sabr · shukr hidden` : ''} · show` : 'Showing sabr · shukr too · hide'}</div>`; }
+function bkCandidates(withSS) {
   const g = {}, hasAwb = new Set();
   for (const it of rackItems) if (it.tracking) hasAwb.add(it.order_name);
   for (const it of rackItems) {
     if (it.cancelled || it.dispatched || it.tracking || hasAwb.has(it.order_name)) continue;
-    const o = g[it.order_name] ||= { name: it.order_name, date: it.order_date, customer: it.customer, needed: 0, found: 0, src: it.source, payment: it.payment };
-    o.needed += +it.needed || 0; o.found += +it.found || 0;
+    const o = g[it.order_name] ||= { name: it.order_name, date: it.order_date, customer: it.customer, needed: 0, found: 0, src: it.source, payment: it.payment, ss: false };
+    o.needed += +it.needed || 0; o.found += +it.found || 0; if (bkSSRe.test(it.quote || '')) o.ss = true;
   }
-  return Object.values(g).filter(o => o.needed && o.found >= o.needed).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  return Object.values(g).filter(o => o.needed && o.found >= o.needed && (withSS || !_bkHideSS || !o.ss)).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 function bkRowCarrierSel(r) {
   if (!Array.isArray(r.choices)) return bkCarrierSel(r.carrier_id);
@@ -2037,24 +2048,34 @@ function bkTable(rows, idBase) {
 // Every order matched on the rack (any date) with no AWB yet, grouped by state and tier like the date list
 function bkRenderReady() {
   const el = document.getElementById('bkReady');
-  const cands = bkCandidates();
+  const cands = bkCandidates(), ssHidden = _bkHideSS ? bkCandidates(true).length - cands.length : 0;
+  // the list is kept between visits: drop orders that left it, and check the ones matched since it was built
+  if (_bkRows.length && !_bkBusy) {
+    const want = new Set(cands.map(o => o.name));
+    _bkRows = _bkRows.filter(r => want.has(r.order_name) || (r.result && r.result.ok && !r.result.dry));
+    const have = new Set(_bkRows.map(r => r.order_name)), miss = [...want].filter(n => !have.has(n) && !_bkSeen.has(n));
+    if (miss.length) setTimeout(() => bkPreview(miss), 0);
+  }
   const dates = new Set(cands.map(o => o.date)).size;
   el.innerHTML = `<div class="bk-card"><div class="bk-row"><b>${cands.length} matched order${cands.length === 1 ? '' : 's'}</b> <span class="bk-m">every piece found on the rack, no AWB yet${dates > 1 ? ` · from ${dates} dates` : ''}</span>
     <button class="bk-btn sec" onclick="bkPreview()" ${_bkBusy || !cands.length ? 'disabled' : ''}>↻ Refresh</button>
     <button class="bk-btn sec" onclick="bkPrintView(['bkReadyTbl'], this)" ${_bkRows.length ? '' : 'disabled'}>🖨 Labels of this list</button>
     <button class="bk-btn sec" data-newlabels onclick="bkNewLabels(this)" style="display:none">🖨 New labels</button>
-    <span id="bkReadyMsg" class="bk-m"></span></div>
+    <span id="bkReadyMsg" class="bk-m"></span> ${bkSSChip(ssHidden)}</div>
     <div class="bk-m">Tick the orders to book (or a state's header for all of it), check each courier, then use the bar at the bottom. Oldest first in each group · order date <span class="bk-age warn">4–5 days old</span> <span class="bk-age late">6+ days old</span></div></div>`
     + (_bkRows.length ? `<div id="bkReadyTbl">${bkGroupTable(_bkRows, 'bkReadyTbl', true)}</div>` : `<div class="empty-msg">${!cands.length ? 'Nothing matched and unbooked right now.' : _bkReadyTried && !_bkBusy ? 'Shipway details did not come back for these orders. Press ↻ Refresh to try again.' : 'Loading carrier, box and price for each order…'}</div>`);
   bkBindEdits('bkReadyTbl', _bkRows); bkPaintUnprinted();
   if (!_bkRows.length && cands.length && !_bkBusy && !_bkReadyTried) bkPreview();
 }
 let _bkReadyTried = false;
-async function bkPreview() {
-  const names = bkCandidates().map(o => o.name);
-  if (!names.length) return;
+const _bkSeen = new Set();
+async function bkPreview(only) {
+  const names = only || bkCandidates().map(o => o.name);
+  names.forEach(n => _bkSeen.add(n));
+  if (!names.length || (only && _bkBusy)) return;
   _bkReadyTried = true;
-  _bkBusy = true; _bkRows = []; bkRenderReady();
+  const keep = only ? _bkRows.slice() : [];
+  _bkBusy = true; if (!only) { _bkRows = []; bkRenderReady(); }
   const msg = document.getElementById('bkReadyMsg');
   // the server answers what fits in its time budget and hands back the rest; a failed batch is retried once in
   // halves, and only an order that still fails after that is listed as "could not check"
@@ -2076,6 +2097,7 @@ async function bkPreview() {
   const skipped = out.filter(r => bkIsBooked(r)).map(r => r.order_name);
   out.splice(0, out.length, ...out.filter(r => !bkIsBooked(r)));
   if (skipped.length) toast(`${skipped.length} already booked in Shipway, left out: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? '…' : ''}`);
+  out.unshift(...keep);
   out.sort((a, b) => (a.zone === b.zone ? 0 : a.zone === 'surface' ? -1 : 1) || (a.tier || 9) - (b.tier || 9) || (a.state || '').localeCompare(b.state || '') || String(bkOrderDate(a) || '').localeCompare(String(bkOrderDate(b) || '')) || a.order_name.localeCompare(b.order_name));
   _bkRows = out; _bkBusy = false;
   if (_bkTab === 'ready') bkRenderReady();
@@ -2238,6 +2260,8 @@ function bkRenderSettings() {
     <table class="bk-tbl" id="bkBoxes"><thead><tr><th>Exactly pieces</th><th>L cm</th><th>B cm</th><th>H cm</th><th>kg</th><th></th></tr></thead><tbody>${(c.boxes || []).map(bkBoxRow).join('')}</tbody></table>
     <div class="bk-row"><button class="ftab" onclick="bkBoxAdd()">+ exception</button></div>
     <div class="bk-row"><span class="bk-m">Line items to ignore when counting pieces (regex):</span> <input type="text" data-s="skip_titles" value="${bkEsc(c.skip_titles)}" style="flex:1;min-width:200px"></div></div>
+    <div class="bk-card"><h4>Product sizes</h4><div class="bk-m">For pieces that are not quotes: trays, diaries, desk words, totes. Pick the product, enter its packed box and weight, then Save rules. An order with it gets the widest length and breadth, the heights stacked and the weights added; quotes in the same order keep the standard carton above.</div>
+    <div class="bk-wrap"><table class="bk-tbl" id="bkProds"><thead><tr><th>Product</th><th>L cm</th><th>B cm</th><th>H cm</th><th>kg</th><th></th></tr></thead><tbody>${(c.products || []).map(bkProdRow).join('')}</tbody></table></div><div class="bk-row"><button class="ftab" onclick="bkProdAdd()">+ product</button></div></div>
     <div class="bk-row"><button class="bk-btn" onclick="bkSaveSettings(this)">Save rules</button> <button class="bk-btn sec" onclick="bkRefreshCarriers(this)">↻ Reload carriers from Shipway</button> <span id="bkSetMsg" class="bk-m"></span></div>`;
   if (_bkPlaces) bkAreaLists();
 }
@@ -2295,13 +2319,17 @@ function bkCourierRow(c) {
 }
 function bkCourierMove(btn, dir) { const row = btn.closest('tr'); const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling; if (!sib) return; if (dir < 0) sib.before(row); else sib.after(row); }
 function bkBoxRow(b) { return `<tr><td><input type="number" data-f="pieces" value="${b.pieces}" style="width:60px"></td><td><input type="number" data-f="l" value="${b.l}" style="width:60px"></td><td><input type="number" data-f="b" value="${b.b}" style="width:60px"></td><td><input type="number" data-f="h" value="${b.h}" style="width:60px"></td><td><input type="number" step="0.01" data-f="kg" value="${b.kg}" style="width:70px"></td><td><button class="ftab" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
+function bkProdTitles(cur) { const t = new Set(); for (const it of rackItems) if (it.quote) t.add(it.quote); for (const p of ((_bkCfg && _bkCfg.products) || [])) t.add(p.title); if (cur) t.add(cur); return [...t].sort((a, b) => (bkSSRe.test(b) - bkSSRe.test(a)) || a.localeCompare(b)); }
+function bkProdRow(p) { return `<tr data-prod><td><select data-f="title" style="max-width:260px"><option value="">— pick a product —</option>${bkProdTitles(p.title).map(t => `<option${t === p.title ? ' selected' : ''}>${bkEsc(t)}</option>`).join('')}</select></td><td><input type="number" data-f="l" value="${p.l || ''}" style="width:60px"></td><td><input type="number" data-f="b" value="${p.b || ''}" style="width:60px"></td><td><input type="number" data-f="h" value="${p.h || ''}" style="width:60px"></td><td><input type="number" step="0.01" data-f="kg" value="${p.kg || ''}" style="width:70px"></td><td><button class="ftab" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
+function bkProdAdd() { document.querySelector('#bkProds tbody').insertAdjacentHTML('beforeend', bkProdRow({})); }
 function bkBoxAdd() { document.querySelector('#bkBoxes tbody').insertAdjacentHTML('beforeend', bkBoxRow({ pieces: 1, l: 24, b: 18, h: 5, kg: 0.38 })); }
 async function bkSaveSettings(btn) {
   const el = document.getElementById('bkSettings');
   const g = f => el.querySelector(`[data-s="${f}"]`);
   const rules = [...el.querySelectorAll('[data-rule]')].map(r => { const q = f => r.querySelector(`[data-r="${f}"]`); const s = r.querySelector('[data-f=carrier_id]'); return { name: q('name').value, payment: q('payment').value, zone: q('zone').value, max_kg: +q('max_kg').value || 0, prefixes: q('prefixes').value.split(/[\s,]+/).filter(Boolean), tiers: q('tiers').value.split(/[\s,]+/).filter(Boolean).map(Number), states: [...r.querySelectorAll('[data-chips="states"] [data-v]')].map(e => e.dataset.v), cities: [...r.querySelectorAll('[data-chips="cities"] [data-v]')].map(e => e.dataset.v), pincodes: (q('pincodes').value.match(/\d{6}/g) || []), carrier_id: +s.value, carrier: s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : '' }; });
+  const products = [...el.querySelectorAll('#bkProds tr[data-prod]')].map(r => ({ title: r.querySelector('[data-f=title]').value, ...Object.fromEntries(['l', 'b', 'h', 'kg'].map(f => [f, +r.querySelector(`[data-f=${f}]`).value])) })).filter(x => x.title);
   const boxes = [...el.querySelectorAll('#bkBoxes tbody tr')].map(r => Object.fromEntries(['pieces', 'l', 'b', 'h', 'kg'].map(f => [f, +r.querySelector(`[data-f=${f}]`).value])));
-  const body = { action: 'booking_config_save', warehouse_id: +g('warehouse_id').value, return_warehouse_id: +g('return_warehouse_id').value, rules, surface_prefixes: g('surface_prefixes').value.split(/[\s,]+/).filter(Boolean), box: { l: +g('box_l').value, b: +g('box_b').value, h_per_piece: +g('box_h').value }, boxes, piece_kg: +g('piece_kg').value, skip_titles: g('skip_titles').value, couriers: [...el.querySelectorAll('#bkCouriers tr[data-courier]')].map(tr => ({ id: +tr.dataset.courier, on: tr.querySelector('[data-c=on]').checked, mode: tr.querySelector('[data-c=mode]').value, slab: +tr.querySelector('[data-c=slab]').value || null })) };
+  const body = { action: 'booking_config_save', warehouse_id: +g('warehouse_id').value, return_warehouse_id: +g('return_warehouse_id').value, rules, surface_prefixes: g('surface_prefixes').value.split(/[\s,]+/).filter(Boolean), box: { l: +g('box_l').value, b: +g('box_b').value, h_per_piece: +g('box_h').value }, boxes, products, piece_kg: +g('piece_kg').value, skip_titles: g('skip_titles').value, couriers: [...el.querySelectorAll('#bkCouriers tr[data-courier]')].map(tr => ({ id: +tr.dataset.courier, on: tr.querySelector('[data-c=on]').checked, mode: tr.querySelector('[data-c=mode]').value, slab: +tr.querySelector('[data-c=slab]').value || null })) };
   btn.disabled = true;
   try { _bkCfg = await apiFetch(body); document.getElementById('bkSetMsg').textContent = 'Saved · reload the day list to see the new courier lists'; document.getElementById('bkDry').style.display = _bkCfg.dry_run ? '' : 'none'; _bkRows = []; }
   catch (e) { document.getElementById('bkSetMsg').textContent = e.message; }
