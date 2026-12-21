@@ -173,7 +173,7 @@ html,body{overflow-x:hidden;max-width:100%}
 #adsx .ax-ad{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;font-size:.74rem}#adsx .ax-ad .im{position:relative;aspect-ratio:1;background:#eee}#adsx .ax-ad img{width:100%;height:100%;object-fit:cover;display:block}#adsx .ax-ad .im span{position:absolute;left:5px;bottom:5px;background:rgba(0,0,0,.72);color:#fff;font-weight:800;padding:1px 6px;border-radius:6px}#adsx .ax-ad .tx{padding:6px 8px;display:flex;flex-direction:column;gap:3px}
 #adsx .ev{font-size:.76rem;display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed #eee}
 @media (max-width:700px){#adsx .hm{display:none}#adsx .ax-ads{grid-template-columns:1fr 1fr}}
-.it-th,.it-big{display:none!important}.iw{margin:12px 0;border:1px solid #eadfcd;border-radius:12px;background:#fff;padding:10px 12px}.iw-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.iw-s{overflow-x:auto;-webkit-overflow-scrolling:touch}.iw-t{border-collapse:collapse;width:max-content;min-width:100%;font-size:.82rem}.iw-t th{text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:#9c8a76;padding:6px 10px;border-bottom:1px solid #eadfcd;white-space:nowrap}.iw-t td{padding:7px 10px;border-bottom:1px solid #f3ebdf;vertical-align:top;white-space:nowrap}.iw-t td:first-child{white-space:normal;min-width:130px;position:sticky;left:0;background:#fff}.iw-t b.lo{color:#b00020}.iw-tot td{background:#fbf6ef}
+.it-th,.it-big{display:none!important}.iw{margin:12px 0;border:1px solid #eadfcd;border-radius:12px;background:#fff;padding:10px 12px}.iw-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.iw-s{overflow-x:auto;-webkit-overflow-scrolling:touch}.iw-t{border-collapse:collapse;width:max-content;min-width:100%;font-size:.82rem}.iw-t th{text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:#9c8a76;padding:6px 10px;border-bottom:1px solid #eadfcd;white-space:nowrap}.iw-t td{padding:7px 10px;border-bottom:1px solid #f3ebdf;vertical-align:top;white-space:nowrap}.iw-t td:first-child{white-space:normal;min-width:130px;position:sticky;left:0;background:#fff}.iw-t b.lo{color:#b00020}.iw-tot td{background:#fbf6ef}.iwd td{text-align:right}.iwd td.m{text-align:left;font-weight:700;color:#3a2b1d;min-width:150px}.iwd th{text-align:right;color:#3a2b1d;font-size:.74rem;vertical-align:bottom}.iwd th.all,.iwd td:last-child{background:#fbf6ef}.iwd th.win{color:#1b7a3e;box-shadow:inset 0 3px 0 #1b7a3e}.iwd th.weak{color:#b00020;box-shadow:inset 0 3px 0 #b00020}.iwd .pt{font-size:.62rem;letter-spacing:0;text-transform:none;color:#9c8a76;font-weight:600;white-space:normal;max-width:150px;margin-left:auto}.iwd td b{font-size:.92rem}.iwd td small{display:block;color:#9c8a76;font-size:.72rem}.iwd td em{display:block;font-style:normal;font-size:.68rem;color:#6f5b46}.iwd td i{font-style:normal;font-size:.62rem;margin-left:3px;color:#9c8a76}.iwd td i.up{color:#1b7a3e}.iwd td i.dn{color:#b00020}.iwd td.g b{color:#1b7a3e}.iwd td.r b{color:#b00020}.iwd td.k b{font-size:1.05rem}.iwd tr.sec td{background:#f6efe3;text-align:left;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:#9c8a76;font-weight:800;padding:4px 10px}.iwd td.na,.iwd .na{color:#c9b9a4}.iwd td.w{font-size:.74rem;text-align:left;white-space:nowrap}.iwd-in{border:1px solid #e2d6c2;border-radius:8px;padding:2px 6px;font:inherit;font-size:.8rem}.iwd-say{background:#f1f7f2;border-radius:10px;padding:8px 10px;margin:4px 0 10px;font-size:.84rem;line-height:1.55}
 </style>
 <style>
 #items .it-lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
@@ -2116,10 +2116,74 @@ function renderItems() {
   const accsOn = accs.filter(a => all.some(i => ((i.acc || {})[a] || {}).spend > 0));
   const rx = (r) => r == null ? '—' : `<b class="${r < R.min_roas ? 'lo' : ''}">${r.toFixed ? r.toFixed(2) : r}×</b>`;
   const parts = i => i.parts && Object.keys(i.parts).length ? `<div class="note">${Object.entries(i.parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(' · ')}</div>` : '';
-  const iw = all.length ? `<div class="iw"><div class="iw-h"><b>Item-wise spend</b><span class="note">combos counted as their pieces · <b>Item sales ROAS</b> = only this item's sales ÷ its spend · <b>Ad orders ROAS</b> = whole orders its ads brought (other items in the basket too) ÷ its spend; the account columns are this second number split by account</span></div><div class="iw-s"><table class="iw-t"><tr><th>Item</th><th>Units sold</th><th>Spend</th><th title="Only this item's own sales (every order, with or without an ad) ÷ its ad spend">Item sales ROAS</th><th title="Whole orders that came from this item's ads, every item in the basket ÷ its ad spend">Ad orders ROAS</th>${accsOn.map(a => `<th>${esc(a)} spend</th><th title="ad orders ROAS in this account">${esc(a)} ad orders ROAS</th>`).join('')}</tr>
-    ${all.map(i => `<tr><td><b>${esc(i.name)}</b><div class="note">${esc(i.line)}</div>${parts(i)}</td><td><b>${i.units}</b><div class="note">${i.ad_units} via ads</div></td><td><b>${inr(i.spend)}</b><div class="note">${tSp ? Math.round(i.spend / tSp * 100) : 0}%</div></td><td>${rx(i.all_roas)}<div class="note">${inr(i.sold_revenue)}</div></td><td>${rx(i.roas)}<div class="note">${inr(i.revenue)}</div></td>${accsOn.map(a => { const x = (i.acc || {})[a]; return x && x.spend ? `<td>${inr(x.spend)}<div class="note">${x.orders} orders</div></td><td>${rx(x.roas)}</td>` : '<td class="note">—</td><td class="note">—</td>'; }).join('')}</tr>`).join('')}
-    <tr class="iw-tot"><td><b>All items</b></td><td><b>${all.reduce((x, i) => x + i.units, 0)}</b></td><td><b>${inr(tSp)}</b></td><td>${rx(tSp ? tAll / tSp : null)}</td><td>${rx(tSp ? tAd / tSp : null)}</td>${accsOn.map(a => { const sp = all.reduce((x, i) => x + ((((i.acc || {})[a] || {}).spend) || 0), 0), rv = all.reduce((x, i) => x + (((i.acc || {})[a] || {}).revenue || 0), 0); return `<td><b>${inr(sp)}</b></td><td>${rx(sp ? rv / sp : null)}</td>`; }).join('')}</tr></table></div></div>` : '';
+  const iw = '<div id="iwd"></div>';
   body.innerHTML = head + iw + `<div class="it-lines">${cards || '<div class="note">No spend or sales in this range yet.</div>'}</div>${mix}`;
+  renderItemsDay(); if (!_iwd || _iwdDay !== iwDayWant()) loadItemsDay();
+}
+
+// Item columns: one day against the day before; today is compared hour for hour
+let _iwd = null, _iwdDay = null, _iwdPick = null;
+const iwDayWant = () => _iwdPick || (_g.since && _g.since === _g.until ? _g.since : istToday());
+async function loadItemsDay() {
+  const day = iwDayWant(); _iwdDay = day; const box = document.getElementById('iwd');
+  if (box && (!_iwd || _iwd.day !== day)) box.innerHTML = '<div class="iw"><div class="skel" style="height:160px"></div></div>';
+  for (let i = 0; i < 24; i++) {
+    let r; try { r = await api({ action: 'items_day', day }); } catch (e) { const bx = document.getElementById('iwd'); if (bx) bx.innerHTML = `<div class="warn">${esc(e.message)}</div>`; return; }
+    if (iwDayWant() !== day) return;
+    if (!r.pending) { _iwd = r; renderItemsDay(); return; }
+    await new Promise(res => setTimeout(res, 8000));
+  }
+}
+function iwPick(v) { _iwdPick = v || null; loadItemsDay(); }
+function renderItemsDay() {
+  const box = document.getElementById('iwd'), d = _iwd; if (!box || !d || d.day !== _iwdDay) return;
+  const R = d.rules || { min_spend: 500, min_roas: 1.5 }, C = d.cur, P = d.ref;
+  const cols = [...C.items.map((x, i) => ({ c: x, p: P.items[i] })), { c: C.all, p: P.all, all: true }];
+  const lbl = d.live ? `Today by ${d.cut_label}` : d.day, plbl = d.live ? `Yesterday by ${d.cut_label}` : `${d.prev} full day`;
+  const fx = v => v == null ? '—' : v.toFixed(2) + '×', fn = v => v == null ? '—' : String(v), fi = v => v == null ? '—' : inr(v);
+  const dl = (a, b, good = 1) => { if (a == null || b == null || a === b) return ''; const up = a > b; const ok = good === 0 ? '' : ((up ? 1 : -1) * good > 0 ? 'up' : 'dn'); return `<i class="${ok}">${up ? '▲' : '▼'}</i>`; };
+  const cell = (cur, prev, f, good, cls = '') => `<td class="${cls}"><b>${f(cur)}</b>${dl(cur, prev, good)}<small>${f(prev)}</small></td>`;
+  const roasCls = (r, sp) => r == null ? '' : r >= 3 ? 'g' : r < R.min_roas && sp >= R.min_spend ? 'r' : '';
+  const ranked = cols.filter(x => !x.all && x.c.spend >= R.min_spend && x.c.ad_roas != null).sort((a, b) => b.c.ad_roas - a.c.ad_roas);
+  const win = ranked[0], weak = ranked.length > 1 ? ranked[ranked.length - 1] : null;
+  const accs = (d.accounts || []).filter(a => cols.some(x => ((x.c.acc || {})[a] || {}).spend || ((x.p.acc || {})[a] || {}).spend));
+  const head = `<tr><th></th>${cols.map(x => `<th class="${x.all ? 'all' : ''}${win && x === win ? ' win' : ''}${weak && x === weak && x.c.ad_roas < R.min_roas ? ' weak' : ''}">${win && x === win ? '🏆 ' : ''}${esc(x.c.name)}${x.c.parts && Object.keys(x.c.parts).length ? `<div class="pt">${Object.entries(x.c.parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(' · ')}</div>` : ''}</th>`).join('')}</tr>`;
+  const sec = t => `<tr class="sec"><td colspan="${cols.length + 1}">${t}</td></tr>`;
+  const row = (name, tip, fn2) => `<tr><td class="m" title="${esc(tip)}">${name}</td>${cols.map(fn2).join('')}</tr>`;
+  const body = [
+    sec('Money'),
+    row('Spend', 'Meta spend on the ads for this item; the share of all spend underneath the number is today', x => `<td><b>${fi(x.c.spend)}</b>${dl(x.c.spend, x.p.spend, 0)}<small>${fi(x.p.spend)}</small>${x.all ? '' : `<em>${x.c.spend_share}%</em>`}</td>`),
+    row('Item sales', 'This item\'s own sales from every order, ad or not', x => cell(x.c.sales, x.p.sales, fi, 1)),
+    row('Item sales ROAS', 'Item sales ÷ its spend', x => cell(x.c.item_roas, x.p.item_roas, fx, 1, roasCls(x.c.item_roas, x.c.spend))),
+    row('Ad orders revenue', 'Whole orders that came from this item\'s ads, everything in the basket', x => cell(x.c.ad_rev, x.p.ad_rev, fi, 1)),
+    row('Ad orders ROAS', 'Ad orders revenue ÷ spend: what the ads for this item brought in', x => cell(x.c.ad_roas, x.p.ad_roas, fx, 1, 'k ' + roasCls(x.c.ad_roas, x.c.spend))),
+    row('Cost per ad order', 'Spend ÷ ad orders', x => cell(x.c.cpo, x.p.cpo, fi, -1)),
+    sec('Volume'),
+    row('Units sold', 'Pieces of this item sold, combos opened up', x => cell(x.c.units, x.p.units, fn, 1)),
+    row('Orders with it', 'Orders that had this item', x => cell(x.c.orders, x.p.orders, fn, 1)),
+    row('Ad orders', 'Orders that came from this item\'s ads', x => cell(x.c.ad_orders, x.p.ad_orders, fn, 1)),
+    row('Order value', 'Average value of the orders that had this item', x => cell(x.c.aov, x.p.aov, fi, 1)),
+    sec('Cross-sell'),
+    row('Bought with another item', 'Orders with this item that also had a different item (free totes not counted)', x => x.all ? '<td class="na">—</td>' : `<td><b>${x.c.cross}</b>${x.c.cross_pct != null ? `<em>${x.c.cross_pct}%</em>` : ''}${dl(x.c.cross, x.p.cross, 1)}<small>${x.p.cross}${x.p.cross_pct != null ? ` · ${x.p.cross_pct}%` : ''}</small></td>`),
+    row('Extra from other items', 'Value of the other items in those orders', x => x.all ? '<td class="na">—</td>' : cell(x.c.cross_value, x.p.cross_value, fi, 1)),
+    row('Most bought with', 'Which other items went in the same orders', x => x.all ? '<td class="na">—</td>' : `<td class="w">${(x.c.with || []).slice(0, 3).map(w => `${esc(w.name)} <b>${w.orders}</b>`).join('<br>') || '<span class="na">—</span>'}</td>`),
+    row('Ad orders · other items', 'In orders from this item\'s ads, the value of everything that was not this item', x => x.all ? '<td class="na">—</td>' : cell(x.c.ad_other, x.p.ad_other, fi, 1)),
+    row('2 or more in one order', 'Orders that took 2+ pieces of this item', x => x.all ? '<td class="na">—</td>' : cell(x.c.multi, x.p.multi, fn, 1)),
+    ...(accs.length ? [sec('By account')] : []),
+    ...accs.map(a => row(esc(a), `Spend, ad orders and ad orders ROAS in ${a}`, x => { const c = (x.c.acc || {})[a] || {}, p = (x.p.acc || {})[a] || {}; return c.spend || p.spend ? `<td class="${roasCls(c.roas, c.spend || 0)}"><b>${c.roas != null ? fx(c.roas) : '—'}</b>${dl(c.roas, p.roas, 1)}<em>${fi(c.spend || 0)} · ${c.orders || 0} ord</em><small>${p.roas != null ? fx(p.roas) : '—'} · ${fi(p.spend || 0)}</small></td>` : '<td class="na">—</td>'; })),
+    sec('Best creative'),
+    row('Top ad', 'Creatives with spend on this item, best ROAS first', x => x.all ? '<td class="na">—</td>' : `<td class="w">${(x.c.creatives || []).slice(0, 2).map(c => `<span title="${esc(c.name)}">${esc(String(c.name || '').slice(0, 26))}</span> <b>${c.roas}×</b> <span class="na">${inr(c.spend)}</span>`).join('<br>') || '<span class="na">—</span>'}</td>`),
+  ].join('');
+  const say = [];
+  if (win) say.push(`🏆 <b>${esc(win.c.name)}</b> is winning: ${fx(win.c.ad_roas)} on ${inr(win.c.spend)}${win.p.ad_roas != null ? ` (yesterday ${fx(win.p.ad_roas)})` : ''}`);
+  const grow = cols.filter(x => !x.all && x.c.sales > x.p.sales).sort((a, b) => (b.c.sales - b.p.sales) - (a.c.sales - a.p.sales))[0];
+  if (grow) say.push(`📈 most added sales vs yesterday: <b>${esc(grow.c.name)}</b> +${inr(grow.c.sales - grow.p.sales)}`);
+  if (weak && weak.c.ad_roas < R.min_roas) say.push(`⚠️ <b>${esc(weak.c.name)}</b> ${fx(weak.c.ad_roas)} on ${inr(weak.c.spend)}`);
+  const xs = cols.filter(x => !x.all && x.c.orders >= 3).sort((a, b) => (b.c.cross_pct || 0) - (a.c.cross_pct || 0))[0];
+  if (xs && xs.c.cross_pct) say.push(`🔀 best cross-sell: <b>${esc(xs.c.name)}</b>, ${xs.c.cross_pct}% of its orders had another item${xs.c.with[0] ? ` (mostly ${esc(xs.c.with[0].name)})` : ''}`);
+  box.innerHTML = `<div class="iw"><div class="iw-h"><b>Item by item</b><input type="date" class="iwd-in" value="${d.day}" max="${istToday()}" onchange="iwPick(this.value)"><span class="note"><b>${esc(lbl)}</b> on top · <b>${esc(plbl)}</b> underneath${d.live && d.spend_scaled ? ' (yesterday\'s spend taken to the same hour from each account\'s hourly spend)' : ''} · combos counted as their pieces · ROAS green at 3+, red under ${R.min_roas} once ${inr(R.min_spend)} is spent</span></div>
+    ${say.length ? `<div class="iwd-say">${say.join('<br>')}</div>` : ''}
+    <div class="iw-s"><table class="iw-t iwd">${head}${body}</table></div>${C.other && (C.other.spend || C.other.units) ? `<div class="note" style="margin-top:6px">Not in a column: ${inr(C.other.spend)} spend on whole-collection or other ads · ${C.other.units} other pieces sold (${inr(C.other.sales)}). Both are in All.</div>` : ''}</div>`;
 }
 
 function toast(m) { const t = document.createElement('div'); t.textContent = m; t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3a2b1d;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.2)'; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
