@@ -119,6 +119,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .msel{flex:1;height:30px;background:var(--fa);border:1px solid var(--b2);border-radius:7px;color:var(--tx);font-size:11px;font-weight:600;outline:none;padding:0 8px;cursor:pointer;font-family:'DM Sans',sans-serif;}
 .mac{display:flex;gap:7px;}
 .mab{flex:1;height:32px;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.embed .noembed{display:none!important}
 </style>
 </head>
 <body>
@@ -156,7 +157,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
   <div class="dn" id="dn">tap + Text to start</div>
   <button class="ub" id="uB" onclick="undo()" disabled>↩</button>
   <button class="ub" id="rB" onclick="redo()" disabled>↪</button>
-  <button class="btn" onclick="newProject()" style="background:var(--ac);color:#111;font-weight:700;">+ New Project</button>
+  <button class="btn noembed" onclick="newProject()" style="background:var(--ac);color:#111;font-weight:700;">+ New Project</button>
   <button class="btn bg" onclick="opModal()">+ Text</button>
   <button class="btn bg" id="selAllBtn" onclick="toggleSelAll()" title="Select all words (Ctrl+A)">⊞ All</button>
   <button class="btn bg" onclick="addShape('rect')">▭</button>
@@ -165,7 +166,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
   <button class="btn bg" onclick="doPreview()">👁 Preview</button>
   <button class="btn" onclick="saveNow()" id="saveBtn" style="background:#2d7d46;color:#fff;font-weight:700;" title="Save project now">💾 Save</button>
   <span id="saveIndicator" style="font-size:10px;color:#555;white-space:nowrap;"></span>
-  <button class="btn bg" onclick="document.getElementById('importFile').click()" title="Import project file">📂 Import</button>
+  <button class="btn bg noembed" onclick="document.getElementById('importFile').click()" title="Import project file">📂 Import</button>
   <input type="file" id="importFile" accept=".ntdesign,.json" style="display:none" onchange="importProjectBundle(this)">
   <div style="position:relative;display:inline-block;" id="expWrap">
     <button class="btn bg" onclick="toggleExpMenu()" style="padding-right:22px;">↓ Save ▾</button>
@@ -2344,7 +2345,7 @@ function _proxyHeaders(){
   return h;
 }
 var _ordersSidebarOpen=false;
-var _orderStatusTab='new'; // new | not_approved | changes_needed | final | designs
+var _orderStatusTab='new'; // new | saved | designs
 var _orderStatuses={}; // orderId → status (persisted in localStorage)
 
 function _loadOrderStatuses(){try{_orderStatuses=JSON.parse(localStorage.getItem('nt_order_statuses')||'{}');}catch(e){}}
@@ -2368,40 +2369,33 @@ function _unlinkedFor(o){
   if(!key)return null;
   return PROJECTS.filter(function(p){return !p.deleted&&!p.orderRef&&p.D&&p.id>=+new Date(o.createdAt)&&k(p.D.lines)===key;}).sort(function(a,b){return (b.lastModified||0)-(a.lastModified||0);})[0]||null;
 }
-function _getOrderStatus(o){var p=_projForOrder(o);return p&&p.status||'new';}
-var FINAL_TAB_DAYS=10;
+// Where each piece stands: no entry = new; review = with the team on the Designs page; changes = sent back with a note;
+// final and archived are done and never shown here
+var _jobs={};
+function _jobOf(o){return _jobs[_okey(o)]||null;}
+function _getOrderStatus(o){var j=_jobOf(o);return j?j.stage:'new';}
+async function _loadJobs(){
+  var c=_sbCreds(),since=new Date(Date.now()-150*86400000).toISOString();
+  var r=await fetch(c.url+'/rest/v1/nt_design_jobs?select=item_id,order_name,customer,stage,info,image_url,change_note,updated_at&or=(stage.in.(new,review,changes),updated_at.gt.'+since+')&order=updated_at.desc&limit=1000',{headers:_sbHeaders(c.key)});
+  if(!r.ok)throw new Error('stages '+r.status);
+  var m={};(await r.json()).forEach(function(j){m[j.item_id]=j;});return m;
+}
 var _seenOrders={};
 try{_seenOrders=JSON.parse(localStorage.getItem('nt_seen_orders')||'{}');}catch(e){}
 function _markOrderSeen(oid){_seenOrders[oid]=1;try{localStorage.setItem('nt_seen_orders',JSON.stringify(_seenOrders));}catch(e){}}
-function _setOrderStatus(p,status){
-  if(p.id===ACTIVE_PID)_commitActive();
-  p.status=status;p.statusAt=Date.now();p.lastModified=Date.now();
-  _sbSaveProject(p).then(function(ok){if(ok)_tellHost('status',p);});
-  _saveProjects();renderSidebarOrders();
-}
-function _orderFromProject(p){
-  var r=p.orderRef||{};
-  return {orderId:r.orderId,orderName:r.orderName,itemId:r.itemId||null,customer:r.customer||'',createdAt:r.createdAt||new Date(p.ts||p.id).toISOString(),size:r.size,colour:r.colour,font:r.font,note:r.note||'',lines:r.rawLines||[],lineOpts:r.rawLineOpts||[],crownIcon:r.crownIcon||'',_proj:p};
-}
+function _orderFromJob(j){return Object.assign({lines:[],lineOpts:[],note:''},j.info||{},{itemId:j.item_id,orderName:j.order_name,customer:j.customer,createdAt:(j.info||{}).createdAt||j.updated_at,noText:(j.info||{}).kind!=='logo'&&!((j.info||{}).lines||[]).length});}
 function _ordersForTab(tab){
-  var out=[];
-  if(tab==='new'){
-    _allOrders.forEach(function(o){if(_getOrderStatus(o)==='new')out.push(o);});
-    return out;
-  }
-  var seen={};
-  PROJECTS.forEach(function(p){
-    if(p.deleted||!p.orderRef||(p.status||'new')!==tab)return;
-    if(tab==='final'&&p.statusAt&&p.statusAt<Date.now()-FINAL_TAB_DAYS*86400000)return;
-    var k=_okey(p.orderRef);if(seen[k])return;seen[k]=1;
-    var live=_allOrders.find(function(o){return _okey(o)===k;});
-    out.push(live||_orderFromProject(p));
-  });
+  var want=tab==='saved'?['review']:['new','changes'],seen={},out=[];
+  _allOrders.forEach(function(o){seen[_okey(o)]=1;if(want.indexOf(_getOrderStatus(o))>=0)out.push(o);});
+  // An order that left the open list (part-shipped, say) while its design is still going round
+  Object.keys(_jobs).forEach(function(k){if(!seen[k]&&want.indexOf(_jobs[k].stage)>=0)out.push(_orderFromJob(_jobs[k]));});
   return out;
 }
 
-var _TABS=[['new','🆕 New'],['not_approved','💾 Saved'],['changes_needed','✏ Changes'],['final','✅ Final']];
+var _TABS=[['new','🆕 New'],['saved','💾 Saved']];
 function _updTabCounts(){_TABS.forEach(function(t){var b=document.getElementById('otab_'+t[0]),n=_ordersForTab(t[0]).length;if(b)b.textContent=t[1]+(n?' ('+n+')':'');});}
+var _embed=/embed/.test(location.hash);
+if(_embed)document.documentElement.classList.add('embed');
 function buildSidebar(){
   var sb=document.getElementById('ordersSidebar');
   if(!sb)return;
@@ -2410,8 +2404,8 @@ function buildSidebar(){
   var hdr=document.createElement('div');
   hdr.style.cssText='padding:10px 8px 6px;border-bottom:1px solid #1f1f1a;flex-shrink:0;';
   hdr.innerHTML='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
-    +'<button id="sbMainTabOrders" onclick="setSbMainTab(\'orders\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:var(--ac);color:#111;">📦 Orders <span id="ordersNewCount" style="color:#111;"></span></button>'
-    +'<button id="sbMainTabOwn" onclick="setSbMainTab(\'own\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:#1f1f1a;color:#888;">✏ Own Designs</button>'
+    +'<button id="sbMainTabOrders" class="noembed" onclick="setSbMainTab(\'orders\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:var(--ac);color:#111;">📦 Orders <span id="ordersNewCount" style="color:#111;"></span></button>'
+    +'<button id="sbMainTabOwn" class="noembed" onclick="setSbMainTab(\'own\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:#1f1f1a;color:#888;">✏ Own Designs</button>'
     +'<button onclick="fetchOrders()" style="margin-left:auto;background:none;border:1px solid #444;border-radius:5px;color:#aaa;font-size:10px;padding:3px 7px;cursor:pointer;">↺</button>'
     +'</div>'
     +'<input id="orderSearch" type="text" placeholder="Search…" oninput="filterOrders(this.value)"'
@@ -2531,28 +2525,23 @@ function renderSbProjects(tab){
   });
 }
 
-function setStage(o,status){
-  var p=_projForOrder(o);
-  if(!p){showToast('Open the order and make its design first','#c47a45');return;}
-  _setOrderStatus(p,status);
-  showToast(o.orderName+' → '+_TABS.find(function(t){return t[0]===status;})[1]);
-}
 function setOrderTab(tab){
   _orderStatusTab=tab;
   // Update tab buttons
-  ['new','not_approved','changes_needed','final','designs'].forEach(function(s){
+  ['new','saved','designs'].forEach(function(s){
     var btn=document.getElementById('otab_'+s);
     if(btn){btn.style.background=s===tab?'var(--ac)':'#1f1f1a';btn.style.color=s===tab?'#111':'#666';}
   });
   renderSidebarOrders();
 }
 
+function _sbW(){return window.innerWidth>760?'300px':'132px';}
 function toggleOrdersSidebar(){
   _ordersSidebarOpen=!_ordersSidebarOpen;
   var sb=document.getElementById('ordersSidebar');
   var btn=document.getElementById('ordersToggleBtn');
-  if(sb){sb.style.width=_ordersSidebarOpen?'300px':'0';sb.style.pointerEvents=_ordersSidebarOpen?'auto':'none';}
-  var app=document.getElementById('app');if(app)app.style.marginLeft=_ordersSidebarOpen?'300px':'0';
+  if(sb){sb.style.width=_ordersSidebarOpen?_sbW():'0';sb.style.pointerEvents=_ordersSidebarOpen?'auto':'none';}
+  var app=document.getElementById('app');if(app)app.style.marginLeft=_ordersSidebarOpen?_sbW():'0';
   if(btn){btn.style.background=_ordersSidebarOpen?'var(--ac)':'';btn.style.color=_ordersSidebarOpen?'#111':'';}
   if(_ordersSidebarOpen){
     buildSidebar();
@@ -2624,7 +2613,10 @@ async function fetchOrders(){
     var res=await fetch(ORDERS_API,{method:'GET',headers:_proxyHeaders(),mode:'cors'});
     var data=await res.json();
     if(!res.ok||data.error)throw new Error(data.error||('Error '+res.status));
-    _allOrders=data.orders||[];_ordersLoaded=true;
+    var jobs=await _loadJobs(),ap=PROJECTS.find(function(p){return p.id===ACTIVE_PID;}),k=ap&&ap.orderRef&&_okey(ap.orderRef);
+    var turned=k&&JSON.stringify((_jobs[k]||{}).change_note||'')!==JSON.stringify((jobs[k]||{}).change_note||'');
+    _jobs=jobs;_allOrders=(data.orders||[]).concat(data.logos||[]);_ordersLoaded=true;
+    if(turned)updateOrderInfoBar();
     renderSidebarOrders();_updNewCount();
     _openFirst();
   }catch(e){
@@ -2646,7 +2638,7 @@ function _openFirst(){
     if(p){switchProject(p.id);return;}
     showToast('That order is no longer open','#c44');return;
   }
-  var nw=_ordersForTab('new').filter(function(x){return !x.noText;})[0];
+  var nw=_ordersForTab('new').filter(function(x){return !x.noText&&x.kind!=='logo';})[0];
   if(nw&&!_sbDirty)importOrder(nw);
 }
 
@@ -2670,8 +2662,8 @@ function renderSidebarOrders(){
     if(!q2)return true;
     return (o.orderName||'').toLowerCase().indexOf(q2)>=0||(o.customer||'').toLowerCase().indexOf(q2)>=0||(o.lines||[]).join(' ').toLowerCase().indexOf(q2)>=0;
   });
-  // Sort: newest first (by createdAt)
-  filtered.sort(function(a,b){return new Date(b.createdAt||0)-new Date(a.createdAt||0);});
+  // Changes asked for come first, then the newest order
+  filtered.sort(function(a,b){return (_getOrderStatus(b)==='changes')-(_getOrderStatus(a)==='changes')||new Date(b.createdAt||0)-new Date(a.createdAt||0);});
   renderOrdersList(filtered);_updTabCounts();
 }
 
@@ -2698,12 +2690,12 @@ function _iconText(o){return (o.iconLabel||'')+' '+(o.iconSide||'')+(o.iconRotat
 function renderOrdersList(orders){
   var list=document.getElementById('ordersList');if(!list)return;
   if(!orders.length){
-    var msg={new:'No new orders',not_approved:'No saved orders',changes_needed:'No pending changes',final:'No final designs'};
+    var msg={new:'All designs made ✓',saved:'Nothing saved yet'};
     list.innerHTML='<div style="color:#555;font-size:10px;text-align:center;padding:20px;">'+(msg[_orderStatusTab]||'None')+'</div>';return;
   }
   list.innerHTML='';
   orders.forEach(function(o){
-    var oid=_okey(o),pj=_projForOrder(o),st=_getOrderStatus(o),age=Math.floor((Date.now()-new Date(o.createdAt))/86400000);
+    var oid=_okey(o),pj=_projForOrder(o),st=_getOrderStatus(o),jb=_jobOf(o),age=Math.floor((Date.now()-new Date(o.createdAt))/86400000);
     var date=o.createdAt?new Date(o.createdAt).toLocaleDateString('en-IN',{day:'2-digit',month:'short'}):'';
     var fc=_colourHex(o.colour)||'#888';
     var lines=_esc((o.lines||[]).join(' / '));
@@ -2713,19 +2705,23 @@ function renderOrdersList(orders){
     var card=document.createElement('div');
     card.style.cssText='background:#1a1916;border:1px solid #1f1f1a;border-radius:8px;padding:8px 8px 6px;margin-bottom:6px;';
     card.onmouseenter=function(){card.style.borderColor='var(--ac)';};
-    card.onmouseleave=function(){card.style.borderColor='#1f1f1a';};
+    card.onmouseleave=function(){card.style.borderColor=pj&&pj.id===ACTIVE_PID?'var(--ac)':'#1f1f1a';};
+    if(pj&&pj.id===ACTIVE_PID)card.style.borderColor='var(--ac)';
     card.innerHTML=
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">'
-        +'<span style="font-size:10px;font-weight:700;color:var(--ac);">'+o.orderName+(!_seenOrders[oid]?' <span style="background:#c44;color:#fff;font-size:7px;padding:1px 4px;border-radius:3px;vertical-align:middle;">NEW</span>':pj&&st==='new'?' <span style="background:#444;color:#ddd;font-size:8px;padding:1px 5px;border-radius:3px;">started</span>':'')+'</span>'
-        +'<span style="font-size:9px;color:'+(st==='new'&&age>=3?'#f0a040':'#777')+';">'+date+(st==='new'&&age>=2?' · '+age+' days':'')+'</span>'
+      (st==='changes'?'<div style="background:#3a2412;border-left:3px solid #f0a040;color:#ffd9a0;font-size:12px;line-height:1.4;padding:6px 8px;border-radius:5px;margin-bottom:6px;white-space:pre-wrap;">✏ '+_esc(jb.change_note)+'</div>':'')
+      +(st==='review'&&jb.image_url?'<img src="'+_esc(jb.image_url)+'" loading="lazy" alt="" style="width:100%;height:90px;object-fit:contain;background:#f2ece3;border-radius:5px;display:block;margin-bottom:6px;">':'')
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">'
+        +'<span style="font-size:13px;font-weight:700;color:var(--ac);">'+o.orderName+(st==='new'&&!_seenOrders[oid]?' <span style="background:#c44;color:#fff;font-size:7px;padding:1px 4px;border-radius:3px;vertical-align:middle;">NEW</span>':pj&&st==='new'?' <span style="background:#444;color:#ddd;font-size:8px;padding:1px 5px;border-radius:3px;">started</span>':'')+'</span>'
+        +'<span style="font-size:11px;color:'+(st==='new'&&age>=3?'#f0a040':'#777')+';">'+date+(st==='new'&&age>=2?' · '+age+' days':'')+'</span>'
       +'</div>'
-      +'<div style="font-size:9px;color:#888;margin-bottom:2px;">'+_esc(o.customer)+(o.qty>1?' · ×'+o.qty:'')+'</div>'
-      +'<div style="font-size:11px;font-weight:700;color:var(--tx);margin-bottom:2px;line-height:1.3;">'
-        +(o.noText?'<span style="color:#f66;">⚠ No text came with this order. Ask the customer.</span>':'<span style="color:'+fc+';">■</span> '+lines)
+      +'<div style="font-size:11px;color:#888;margin-bottom:2px;">'+_esc(o.customer)+(o.qty>1?' · ×'+o.qty:'')+'</div>'
+      +'<div style="font-size:14px;font-weight:700;color:var(--tx);margin-bottom:2px;line-height:1.3;">'
+        +(o.kind==='logo'?'🏷 Logo'+(o.artwork?' &nbsp;<a href="'+_esc(o.artwork)+'" target="_blank" rel="noopener" style="color:#7db4ff;font-weight:600;">See customer\'s logo ↗</a>':' <span style="color:#f66;">no file came with it</span>')
+          :o.noText?'<span style="color:#f66;">⚠ No text came with this order. Ask the customer.</span>':'<span style="color:'+fc+';">■</span> '+lines)
       +'</div>'
-      +(iconStr?'<div style="font-size:8px;color:#777;margin-bottom:3px;">'+iconStr.trim()+'</div>':'')
-      +'<div style="font-size:8px;color:#666;margin-bottom:3px;">'+_esc([o.font,o.colour,o.size?o.size+'"':''].filter(Boolean).join(' · '))+'</div>'
-      +(o.note?'<div style="font-size:8px;color:#c47a45;margin-bottom:4px;font-style:italic;">📝 '+_esc(o.note)+'</div>':'')
+      +(iconStr?'<div style="font-size:11px;color:#999;margin-bottom:3px;">'+iconStr.trim()+'</div>':'')
+      +'<div style="font-size:11px;color:#999;margin-bottom:3px;">'+_esc([o.font,o.colour,o.size?o.size+'"':''].filter(Boolean).join(' · '))+'</div>'
+      +(o.note?'<div style="font-size:12px;color:#e0a070;margin-bottom:4px;font-style:italic;">📝 '+_esc(o.note)+'</div>':'')
       +'</div>';
     // Buttons via DOM to avoid quote escaping
     var btnRow=document.createElement('div');btnRow.style.cssText='display:flex;gap:3px;';
@@ -2733,12 +2729,8 @@ function renderOrdersList(orders){
     btnOpen.style.cssText='flex:1;padding:7px;background:var(--ac);border:none;border-radius:6px;color:#111;font-size:11px;font-weight:700;cursor:pointer;';
     btnOpen.textContent=pj||_unlinkedFor(o)?'→ Open design':'✏ Make design';
     btnOpen.onclick=function(e){e.stopPropagation();importOrder(o);};
-    var sel=document.createElement('select');sel.title='Stage';
-    sel.style.cssText='padding:4px;background:#1f1f1a;border:1px solid #333;border-radius:6px;color:#aaa;font-size:10px;cursor:pointer;max-width:92px;';
-    _TABS.forEach(function(t){var op=document.createElement('option');op.value=t[0];op.textContent=t[1];sel.appendChild(op);});
-    sel.value=st;sel.onclick=function(e){e.stopPropagation();};
-    sel.onchange=function(){setStage(o,sel.value);sel.value=_getOrderStatus(o);};
-    btnRow.appendChild(btnOpen);if(pj)btnRow.appendChild(sel);card.appendChild(btnRow);
+    if(o.kind==='logo'){btnOpen.textContent=st==='new'?'⬆ Upload design':'⬆ Upload new version';btnOpen.onclick=function(){_uploadLogo(o,btnOpen);};}
+    btnRow.appendChild(btnOpen);card.appendChild(btnRow);
     list.appendChild(card);
   });
 }
@@ -2800,6 +2792,8 @@ function updateOrderInfoBar(){
   summary+='<br><span style="color:#888;">Rec. size:</span> <span style="color:'+(_sizeWarn?'#f90':'#2d7d46')+';font-weight:700;">~'+_recInches+'"</span>';
   if(_sizeWarn)summary+=' <span style="color:#f90;font-size:10px;">(ordered '+_ordSizeNum+'" may be too small)</span>';
 
+  var jb=_jobs[_okey(r)];
+  if(jb&&jb.stage==='changes')summary='<div style="background:#3a2412;border-left:3px solid #f0a040;color:#ffd9a0;font-size:15px;padding:8px 10px;border-radius:6px;margin-bottom:8px;white-space:pre-wrap;"><b>Change asked for:</b> '+_esc(jb.change_note)+'</div>'+summary;
   el=document.getElementById('oibDesign');if(el)el.innerHTML=summary;
 
   // Note
@@ -4095,21 +4089,65 @@ function _schedulePush(){
   _sbSaveT=setTimeout(function(){_sbSaveIcons(_sbCreds());},4000);
 }
 function saveNow(){
+  if(saveNow._on)return;
   var btn=document.getElementById('saveBtn');
-  var done=function(){if(btn){btn.textContent='💾 Save';btn.style.background='#2d7d46';}};
+  var done=function(){saveNow._on=false;if(btn){btn.textContent='💾 Save';btn.style.background='#2d7d46';}};
+  var p=_commitActive();if(!p)return;
+  if(p.orderRef&&!D.words.length&&!D.shapes.length){showToast('The canvas is empty','#c44');return;}
+  saveNow._on=true;
   if(btn){btn.textContent='💾 Saving…';btn.style.background='#c47a45';}
-  var p=_commitActive();if(!p){done();return;}
-  // Saving moves an order out of New; a design already marked Changes or Final keeps its stage
-  if(p.orderRef&&(!p.status||p.status==='new')){p.status='not_approved';p.statusAt=Date.now();}
   _captureThumb(function(thumb){
     p.thumb=thumb;
-    _saveProjects();renderProjectPanel();renderSidebarOrders();
-    _sbSaveProject(p).then(function(ok){
-      done();
-      if(ok){_setSaveIndicator('✓ Saved to cloud '+new Date().toLocaleTimeString());showToast('✓ Saved'+(p.orderRef?' · '+p.orderRef.orderName:''),'#2d7d46');_tellHost('saved',p);}
-      else showToast('⚠ Not saved to the cloud yet. Keep this page open, it keeps trying.','#c44');
+    _saveProjects();renderProjectPanel();
+    _sbSaveProject(p).then(async function(ok){
+      if(!ok){done();showToast('⚠ Not saved to the cloud yet. Keep this page open, it keeps trying.','#c44');return;}
+      _setSaveIndicator('✓ Saved to cloud '+new Date().toLocaleTimeString());
+      if(!p.orderRef||!p.orderRef.itemId){done();showToast('✓ Saved','#2d7d46');return;}
+      try{
+        await _sendDesign(p);done();
+        showToast('✓ '+p.orderRef.orderName+' saved and sent to the Designs page','#2d7d46');
+        _tellHost('saved',p);updateOrderInfoBar();renderSidebarOrders();_updNewCount();
+      }catch(e){done();showToast('⚠ '+p.orderRef.orderName+' was not sent: '+e.message+' Press Save again.','#c44');}
     });
   });
+}
+// Save on an order also puts its picture on the Designs page of the custom app (or replaces the one there)
+async function _sendDesign(p){
+  var ref=p.orderRef,blob;
+  desel();render();
+  blob=await new Promise(function(ok){_customerPicture(3,ok);});
+  if(ACTIVE_PID!==p.id)throw new Error('Another design was opened meanwhile.');
+  if(!blob)throw new Error('The canvas is empty.');
+  var live=_allOrders.find(function(o){return _okey(o)===String(ref.itemId);})||{};
+  await _sendPicture({itemId:ref.itemId,orderName:ref.orderName,customer:ref.customer,orderId:ref.orderId,createdAt:ref.createdAt,lines:ref.rawLines||[],lineOpts:ref.rawLineOpts||[],font:ref.font||'',colour:ref.colour||'',size:ref.size||'',note:ref.note||'',crownIcon:ref.crownIcon||'',topIcon:ref.topIcon||null,wideLines:ref.wideLines||'',qty:live.qty,price:live.price},blob);
+}
+// A logo is drawn outside this page: the finished picture is picked here and goes the same way
+function _uploadLogo(o,btn){
+  var inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png,image/webp';
+  inp.onchange=async function(){
+    var f=inp.files[0],was=btn.textContent;if(!f)return;
+    btn.disabled=true;btn.textContent='Uploading…';
+    try{
+      var im=await createImageBitmap(f).catch(function(){throw new Error('This file is not a picture. Save it as JPG or PNG.');});
+      var k=Math.min(1,2400/Math.max(im.width,im.height)),cv=document.createElement('canvas'),x=cv.getContext('2d');
+      cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);
+      await _sendPicture({itemId:o.itemId,orderName:o.orderName,customer:o.customer,orderId:o.orderId,createdAt:o.createdAt,lines:[],kind:'logo',artwork:o.artwork||'',size:o.size||'',note:o.note||'',qty:o.qty,price:o.price},await new Promise(function(ok){cv.toBlob(ok,'image/jpeg',0.95);}));
+      showToast('✓ '+o.orderName+' logo sent to the Designs page','#2d7d46');
+      _tellHost('saved');renderSidebarOrders();_updNewCount();
+    }catch(e){btn.disabled=false;btn.textContent=was;showToast('⚠ '+e.message,'#c44');}
+  };
+  inp.click();
+}
+async function _sendPicture(info,blob){
+  var c=_sbCreds();
+  Object.keys(info).forEach(function(k){if(info[k]===undefined)delete info[k];});
+  var path='designs/'+info.itemId+'/'+Date.now()+'.jpg';
+  var up=await fetch(c.url+'/storage/v1/object/order-photos/'+path,{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'image/jpeg'},body:blob});
+  if(!up.ok)throw new Error('The picture did not upload.');
+  var r=await fetch(c.url+'/rest/v1/rpc/nt_design_move',{method:'POST',headers:_sbHeaders(c.key),body:JSON.stringify({p_item:String(info.itemId),p_to:'review',p_image:c.url+'/storage/v1/object/public/order-photos/'+path,p_info:info})});
+  var j=await r.json().catch(function(){return{};});
+  if(!r.ok)throw new Error(j.message||'The server did not answer.');
+  _jobs[j.item_id]=j;
 }
 // Inside the dashboard the page around it wants to know when a design changes stage
 function _tellHost(what,p){try{if(window.parent!==window)window.parent.postMessage({nt:'designer',what:what,item:p&&p.orderRef&&p.orderRef.itemId,status:p&&p.status},'*');}catch(e){}}
@@ -5636,21 +5674,20 @@ function _pixelBBox(canvas){
   return found?{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1}:null;
 }
 
-function _cropAndSave(canvas, cx, cy, cw, ch, fname, suffix){
-  // Crop from (cx,cy,cw,ch) and save as JPEG
+function _crop(canvas, cx, cy, cw, ch, cb){
   var out=document.createElement('canvas');
   out.width=cw; out.height=ch;
   var ctx=out.getContext('2d');
   ctx.fillStyle=G.canvas||'#f2ece3';
   ctx.fillRect(0,0,cw,ch);
   ctx.drawImage(canvas, cx,cy,cw,ch, 0,0,cw,ch);
-  out.toBlob(function(blob){
-    var a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download=fname+'-'+suffix+'.jpg';
-    a.click();
-  },'image/jpeg',0.95);
+  out.toBlob(cb,'image/jpeg',0.95);
 }
+function _dl(blob,name){
+  if(!blob){showToast('Nothing to export','#c44');return;}
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+}
+function _cropAndSave(canvas, cx, cy, cw, ch, fname, suffix){_crop(canvas,cx,cy,cw,ch,function(b){_dl(b,fname+'-'+suffix+'.jpg');});}
 
 // ── PROJECT BUNDLE EXPORT / IMPORT ──────────────────────────
 // Bundle format: {version, project, G, ICONS, timestamp}
@@ -6222,23 +6259,18 @@ function doExp(mode){
     return;
   }
 
-  // Customer mode — same pixel-scan as production, but with padding
-  // (Using _bp coords fails because Google Fonts don't load in SVG data URLs → fallback font metrics differ)
   showToast('Preparing customer image…');
-  _svgToCanvas(SCALE, function(canvas){
+  _customerPicture(SCALE,function(blob){_dl(blob,fname+'-customer.jpg');});
+}
+// The design with a margin round it. Pixel-scan, because the letter boxes in _bp do not hold for every font.
+function _customerPicture(scale,cb){
+  _svgToCanvas(scale,function(canvas){
     var bb=_pixelBBox(canvas);
-    if(!bb){_cropAndSave(canvas,0,0,canvas.width,canvas.height,fname,'customer');return;}
-    // Padding = 12% of the larger dimension
-    var padPx=Math.round(Math.max(bb.w,bb.h)*0.14);
-    var px=Math.max(0, bb.x-padPx);
-    var py=Math.max(0, bb.y-padPx);
-    var pw=Math.min(canvas.width-px, bb.w+padPx*2);
-    var ph=Math.min(canvas.height-py, bb.h+padPx*2);
-    _cropAndSave(canvas, px,py,pw,ph, fname,'customer');
+    if(!bb){cb(null);return;}
+    var pad=Math.round(Math.max(bb.w,bb.h)*0.14),x=Math.max(0,bb.x-pad),y=Math.max(0,bb.y-pad);
+    _crop(canvas,x,y,Math.min(canvas.width-x,bb.w+pad*2),Math.min(canvas.height-y,bb.h+pad*2),cb);
   });
 }
-
-
 
 // ── SYNC UI ───────────────────────────────────────────────
 function syncFillDot(){
@@ -6310,8 +6342,8 @@ function syncUI(){
 
   // Open orders sidebar by default + auto-refresh every 60s
   setTimeout(function(){
-    if(!_ordersSidebarOpen&&window.innerWidth>760)toggleOrdersSidebar();else fetchOrders();
-    setInterval(function(){if(!document.hidden)fetchOrders();},120000);
+    if(!_ordersSidebarOpen&&(_embed||window.innerWidth>760))toggleOrdersSidebar();else fetchOrders();
+    setInterval(function(){if(!document.hidden)fetchOrders();},60000);
   },300);
   // ── Auto-sync from Supabase on load ──
   _setSaveIndicator('⟳ Syncing…');
