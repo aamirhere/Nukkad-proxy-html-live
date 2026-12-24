@@ -298,16 +298,16 @@ section.fold>.hd h2:after{content:" ▸"}
   </section>
   <section id="adsx" class="pace">
     <div class="hd" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <h2 style="margin:0;font-size:1.05rem">📊 Ad sets</h2>
+      <h2 style="margin:0;font-size:1.05rem;cursor:pointer;user-select:none" onclick="axSec()" role="button" aria-expanded="false" id="axHd"><span id="axCar" style="display:inline-block;width:1em;transition:transform .2s">▸</span> 📊 Ad sets</h2>
       <span class="note" id="axWhen"></span>
-      <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <span style="margin-left:auto;display:none;gap:6px;align-items:center;flex-wrap:wrap" id="axCtl">
         <span class="pills" style="margin:0" id="axRange"><span class="pill on" data-r="0">Today</span><span class="pill" data-r="1">Yesterday</span><span class="pill" data-r="7">7 days</span><span class="pill" data-r="14">14 days</span></span>
         <input type="date" id="axDay" style="font:inherit;padding:3px 6px;border:1.5px solid var(--line);border-radius:8px">
         <span class="pills" style="margin:0" id="axShow"><span class="pill on" data-s="live">Live</span><span class="pill" data-s="all">All with spend</span></span>
         <button class="btn" onclick="loadAdsx(true)">↻</button>
       </span>
     </div>
-    <div id="axBody"><div class="skel" style="height:140px"></div></div>
+    <div id="axBody" hidden><div class="skel" style="height:140px"></div></div>
   </section>
   <section id="pace" class="pace">
     <div class="hd" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -2326,7 +2326,7 @@ async function axAdPause(adId, nm, setId) { if (!confirm(`Pause ad “${nm}” o
 // The top blocks first; the heavier sections a moment later so eight calls do not hit Shopify and Meta at once
 loadAds(); loadBlocks(); loadCrawl(); loadPace(); setTimeout(() => loadItems(), 1500);
 setTimeout(() => { loadLedger(true); loadCod(true); loadSaleDay(true); }, 2500);
-setTimeout(() => loadAdsx(), 3500);
+function axSec(open) { const b = document.getElementById('axBody'), o = open == null ? b.hidden : open; b.hidden = !o; document.getElementById('axCtl').style.display = o ? 'flex' : 'none'; document.getElementById('axCar').style.transform = o ? 'rotate(90deg)' : ''; document.getElementById('axHd').setAttribute('aria-expanded', o); if (o && !_ax) loadAdsx(); }
 setTimeout(() => { loadNight(); loadBasket(); loadWho(true); }, 6000);
 // Keep the page live while it is open: store numbers every 2 minutes, ads every 5. Reads come from the snapshot, so this is cheap.
 setInterval(() => { if (!document.hidden) loadCrawl(); }, 60e3);
