@@ -43,8 +43,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .fpDrop.open{display:block;}
 .fpOpt{padding:7px 10px;font-size:11px;cursor:pointer;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .fpOpt:hover,.fpOpt.sel{background:#2a2920;color:var(--ac);}
-#gV{display:none;position:absolute;top:0;bottom:0;width:1px;background:rgba(196,122,69,.9);pointer-events:none;box-shadow:0 0 6px 1px rgba(196,122,69,.5);}
-#gH{display:none;position:absolute;left:0;right:0;height:1px;background:rgba(80,200,120,.9);pointer-events:none;box-shadow:0 0 6px 1px rgba(80,200,120,.5);}
+#gV{display:none;position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:#ff2bd6;pointer-events:none;}
+#gH{display:none;position:absolute;left:0;right:0;height:1px;margin-top:-.5px;background:#ff2bd6;pointer-events:none;}
 /* Transform box */
 #tb{display:none;position:absolute;right:8px;top:8px;z-index:20;background:var(--panel);border:1.5px solid var(--ac);border-radius:10px;padding:10px;width:232px;box-shadow:0 4px 16px rgba(0,0,0,.5);}
 #tb .th{display:flex;align-items:center;gap:4px;margin-bottom:7px;}
@@ -186,7 +186,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
   <div class="cw" id="cw">
     <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
     <div id="gV"></div>
-    <div id="gH" style="box-shadow:0 0 4px rgba(100,200,100,.8);"></div>
+    <div id="gH"></div>
     <div id="rubber" style="display:none;position:absolute;border:1.5px dashed #c47a45;background:rgba(196,122,69,.07);pointer-events:none;border-radius:2px;"></div>
     <!-- Transform box -->
     <div id="tb">
@@ -1056,7 +1056,7 @@ function render(){
     var rot=w.rot||0;
     var g=document.createElementNS(ns,'g');
     g.style.cursor='pointer';
-    if(rot) g.setAttribute('transform','rotate('+rot+','+(bp.bcx+w.dx).toFixed(1)+','+(bp.bcy+w.dy).toFixed(1)+')');
+    if(rot) g.setAttribute('transform','rotate('+rot+','+(bp.bcx+w.dx)+','+(bp.bcy+w.dy)+')');
 
     var wfKey=w.font||D.font;
     var wfo=getWordFont(w);
@@ -1660,7 +1660,7 @@ var DR={on:false,mode:'move',id:null,kind:'word',sx:0,sy:0,ssvx:0,ssvy:0,odx:0,o
 
 var _lastDown={t:0,id:null,li:0};
 function pDown(ex,ey,tgt){
-  DR._pre=null;
+  _pmFlush();DR._pre=null;DR._sn=null;
   // FOCUS MODE - intercept clicks for point dragging + done button
   if(FOCUS.active){
     if(tgt&&tgt.getAttribute('data-focusdone')){exitFocus();return;}
@@ -1839,13 +1839,113 @@ function pDown(ex,ey,tgt){
 
 // autoSave defined in project manager below
 var _snpT=null;
-function showSnap(msg,vert,horiz){
+function showSnap(msg){
   document.getElementById('tsnap').textContent=msg||'⊕';
   clearTimeout(_snpT);_snpT=setTimeout(function(){document.getElementById('tsnap').textContent='';},600);
 }
 function hideGuides(){
   document.getElementById('gV').style.display='none';
   document.getElementById('gH').style.display='none';
+}
+
+// ── SMART GUIDES ──────────────────────────────────────────
+// Boxes are the painted edges of the letters, not the font's line box, so things line up where the eye sees them
+function _boxOf(pts,rot,cx,cy){
+  var a=(rot||0)*Math.PI/180,c=Math.cos(a),n=Math.sin(a),X=[],Y=[];
+  pts.forEach(function(p){var x=p[0]-cx,y=p[1]-cy;X.push(rot?cx+x*c-y*n:p[0]);Y.push(rot?cy+x*n+y*c:p[1]);});
+  return{l:Math.min.apply(null,X),r:Math.max.apply(null,X),t:Math.min.apply(null,Y),b:Math.max.apply(null,Y)};
+}
+function _letterBox(w,i,x){
+  var bp=_bp[w.id],lp=w.ltrs[i]||{},f=getWordFont(w),stx=D.stx||1,sty=D.sty||1,fs=bp.fs*(lp.sc||1);
+  x=(x!==undefined?x:_letterX(w,i))+(lp.dx||0);
+  var y=bp.by+(w.dy||0)+(lp.dy||0);
+  _mc.font=f.s+' '+f.w+' '+fs+'px '+f.f;
+  var m=_mc.measureText(splitGraphemes(w.text)[i]||'');
+  if(m.actualBoundingBoxRight+m.actualBoundingBoxLeft<=0)return null;
+  var l=x-m.actualBoundingBoxLeft*stx,r=x+m.actualBoundingBoxRight*stx,t=y-m.actualBoundingBoxAscent*sty,b=y+m.actualBoundingBoxDescent*sty;
+  var o=_boxOf([[l,t],[r,t],[r,b],[l,b]],w.rot,bp.bcx+(w.dx||0),bp.bcy+(w.dy||0));
+  if(!w.rot)o.base=y;
+  return o;
+}
+function _union(bs){
+  bs=bs.filter(Boolean);if(!bs.length)return null;
+  var o={l:Infinity,t:Infinity,r:-Infinity,b:-Infinity};
+  bs.forEach(function(b){o.l=Math.min(o.l,b.l);o.t=Math.min(o.t,b.t);o.r=Math.max(o.r,b.r);o.b=Math.max(o.b,b.b);});
+  return o;
+}
+function _wordBox(w){
+  var bp=_bp[w.id];if(!bp)return null;
+  var o=_union(splitGraphemes(w.text).map(function(_,i){return _letterBox(w,i);}));
+  if(o&&!w.rot)o.base=bp.by+(w.dy||0);
+  return o;
+}
+function _shapeBox(sh){
+  var p;
+  if(sh.type==='editpath'){p=[];(sh.allBpts&&sh.allBpts.length?sh.allBpts:[sh.pts||[]]).forEach(function(b){b.forEach(function(q){p.push([q.x,q.y]);});});}
+  else if(sh.points&&sh.points.length)p=sh.points.map(function(q){return[q.x,q.y];});
+  else if(sh.type==='line')p=[[sh.x,sh.y],[sh.x2||sh.x+200,sh.y2||sh.y]];
+  else{var a=(sh.w||0)/2,b=(sh.h||sh.w||0)/2;p=[[sh.x-a,sh.y-b],[sh.x+a,sh.y-b],[sh.x+a,sh.y+b],[sh.x-a,sh.y+b]];}
+  return p.length?_boxOf(p,sh.rot,sh.x,sh.y):null;
+}
+function _itemBox(id){var w=gw(id);if(w)return _wordBox(w);var sh=gs2(id);return sh?_shapeBox(sh):null;}
+function _unitsPerPx(){return SVG_W/VZ/(document.getElementById('svg').getBoundingClientRect().width||1);}
+// Worked out once when a drag starts: every offset at which the dragged thing lines up with something that stays put
+function _snapSetup(){
+  computeBasePos();
+  var X=[],Y=[],mv,stay=[],w=gw(DR.id),letter=DR.isL&&w&&w.ltrs[DR.li];
+  if(letter){
+    var li=[DR.li].concat((DR._lisSnap||[]).map(function(o){return o.i;})),main=_letterBox(w,DR.li);
+    mv=_union(li.map(function(i){return _letterBox(w,i);}));if(mv&&main)mv.base=main.base;
+    splitGraphemes(w.text).forEach(function(_,i){if(li.indexOf(i)<0)stay.push(_letterBox(w,i));});
+    D.words.forEach(function(o){if(o.id!==w.id)stay.push(_wordBox(o));});
+    // where the letter sits by itself
+    if(!w.rot){X.push({o:-(letter.dx||0),p:0});Y.push({o:-(letter.dy||0),p:0,line:mv&&mv.base-(letter.dy||0)});}
+  }else{
+    var ids=DR.id==='__all__'||DR.id==='__group__'?DR._allSnap.map(function(o){return o.id;}):[DR.id];
+    mv=_union(ids.map(_itemBox));if(mv&&ids.length===1)mv.base=(_itemBox(ids[0])||{}).base;
+    D.words.concat(D.shapes).forEach(function(o){if(ids.indexOf(o.id)<0)stay.push(_itemBox(o.id));});
+  }
+  if(!mv)return{X:[],Y:[]};
+  var mx=(mv.l+mv.r)/2,my=(mv.t+mv.b)/2;
+  if(!letter){X.push({o:SVG_W/2-mx,line:SVG_W/2,p:0});Y.push({o:SVG_H/2-my,line:SVG_H/2,p:1});}
+  stay.filter(Boolean).forEach(function(b){
+    var cx=(b.l+b.r)/2,cy=(b.t+b.b)/2;
+    if(b.base!==undefined&&mv.base!==undefined)Y.push({o:b.base-mv.base,line:b.base,p:0});
+    X.push({o:cx-mx,line:cx,p:1});Y.push({o:cy-my,line:cy,p:3});
+    [b.l,b.r].forEach(function(e){X.push({o:e-mv.l,line:e,p:e===b.l?2:3},{o:e-mv.r,line:e,p:e===b.r?2:3});});
+    [b.t,b.b].forEach(function(e){Y.push({o:e-mv.t,line:e,p:e===b.t?2:3},{o:e-mv.b,line:e,p:e===b.b?2:3});});
+  });
+  // Lines too close together would fight each other: the more useful one stays
+  var keep=function(a){
+    var gap=6*_unitsPerPx(),out=[];
+    a.sort(function(m,n){return m.p-n.p;}).forEach(function(t){if(!out.some(function(k){return Math.abs(k.o-t.o)<gap;}))out.push(t);});
+    return out.sort(function(m,n){return m.o-n.o;});
+  };
+  return{X:keep(X),Y:keep(Y)};
+}
+// The pull is continuous: it holds for the last pixel or so and eases out over the next few, so nothing jumps and
+// every position in between can be reached. Its reach ends halfway to the next line.
+function _pull(v,T){
+  var u=_unitsPerPx(),i=0;while(i<T.length&&T[i].o<=v)i++;
+  var a=T[i-1],b=T[i],R=8*u;if(a&&b)R=Math.min(R,(b.o-a.o)/2);
+  var t=a&&(!b||v-a.o<=b.o-v)?a:b;if(!t)return{v:v};
+  // A line close to where the drag began pulls only from that point on, or the thing would shift when grabbed
+  if(Math.abs(t.o)>.05)R=Math.min(R,Math.abs(t.o));
+  var d=v-t.o,m=Math.abs(d),hold=Math.min(1.5*u,R/4);
+  if(m>=R)return{v:v};
+  if(m<=hold)return{v:t.o,hit:t};
+  return{v:t.o+(d<0?-1:1)*(m-hold)*R/(R-hold)};
+}
+var _freeMove=false; // Ctrl / ⌘ held: no snapping
+function _snapMove(vx,vy){
+  if(_shiftHeld){if(Math.abs(vx)>Math.abs(vy))vy=0;else vx=0;}
+  var gV=document.getElementById('gV'),gH=document.getElementById('gH');
+  if(_freeMove){hideGuides();return{x:vx,y:vy};}
+  if(!DR._sn)DR._sn=_snapSetup();
+  var x=_shiftHeld&&!vx?{v:0}:_pull(vx,DR._sn.X),y=_shiftHeld&&!vy?{v:0}:_pull(vy,DR._sn.Y),el=document.getElementById('svg'),k=1/_unitsPerPx();
+  var show=function(g,h,side,start){var on=h.hit&&h.hit.line!==undefined;g.style.display=on?'block':'none';if(on)g.style[side]=((h.hit.line-start)*k)+'px';};
+  show(gV,x,'left',(SVG_W-SVG_W/VZ)/2+VPX);show(gH,y,'top',(SVG_H-SVG_H/VZ)/2+VPY);
+  return{x:x.v,y:y.v};
 }
 
 // Strokes and letter paths carry their own points, lines a second end: all of it has to move
@@ -1921,7 +2021,7 @@ function pMove(ex,ey){
   if(DR.kind==='shape'){
     var sh=gs2(DR.id);if(!sh)return;
     if(DR.mode==='move'){
-      var mvdx=p.x-DR.ssvx, mvdy=p.y-DR.ssvy;
+      var _ms=_snapMove(p.x-DR.ssvx,p.y-DR.ssvy),mvdx=_ms.x,mvdy=_ms.y;
       sh.x=DR.odx+mvdx;sh.y=DR.ody+mvdy;
       if(sh.x2!==undefined){sh.x2=DR.ox2+mvdx;sh.y2=DR.oy2+mvdy;}
       if(sh.points&&DR._ptSnap)_moveShape(sh,{dx:DR.odx,dy:DR.ody,pts:DR._ptSnap},mvdx,mvdy);
@@ -1987,7 +2087,7 @@ function pMove(ex,ey){
   }
   // Select-all group move
   if(DR.id==='__all__'||DR.id==='__group__'){
-    var nx2=p.x-DR.ssvx,ny2=p.y-DR.ssvy;
+    var _mg=_snapMove(p.x-DR.ssvx,p.y-DR.ssvy),nx2=_mg.x,ny2=_mg.y;
     DR._allSnap.forEach(function(snap){
       if(!snap||!snap.id)return;
       var w2=gw(snap.id);
@@ -2000,91 +2100,13 @@ function pMove(ex,ey){
   // Word drag
   var w=gw(DR.id);if(!w)return;
   if(DR.mode==='move'){
-    var nx=DR.odx+(p.x-DR.ssvx),ny=DR.ody+(p.y-DR.ssvy);
+    var _mw=_snapMove(p.x-DR.ssvx,p.y-DR.ssvy);
     if(DR.isL&&w.ltrs[DR.li]){
-      var gH2=document.getElementById('gH');
-      var bp4=_bp[DR.id];
-      var _LNEAR=40, _LSNAP=3;
-      // ny/nx = absolute new dy/dx value for this letter
-      var _nySnap=ny, _nxSnap=nx;
-      if(bp4){
-        var _svgH4b=document.getElementById('svg').offsetHeight||1;
-        var _scaleY4=_svgH4b/SVG_H;
-        var _snapLineY=(bp4.by+w.dy)*_scaleY4;
-        // Snap target: dy that aligns visual bottom of scaled letter with word baseline
-        // Visual bottom below baseline grows proportionally with font-size, so compensate.
-        var _lsc4=(w.ltrs[DR.li].sc||1);
-        var _snapDy=bp4.fs*(1-_lsc4)*0.12;
-        var _distToSnap=Math.abs(ny-_snapDy);
-        if(_distToSnap<_LNEAR){
-          gH2.style.display='block';
-          gH2.style.top=Math.round(_snapLineY)+'px';
-          if(_distToSnap<_LSNAP){
-            _nySnap=_snapDy;
-            showSnap('⊕ baseline');
-          }
-        } else {gH2.style.display='none';}
-        if(Math.abs(nx)<_LSNAP)_nxSnap=0;
-      }
-      w.ltrs[DR.li].dx=_nxSnap;w.ltrs[DR.li].dy=_nySnap;
-      (DR._lisSnap||[]).forEach(function(s){w.ltrs[s.i].dx=s.dx+(_nxSnap-DR.odx);w.ltrs[s.i].dy=s.dy+(_nySnap-DR.ody);});
-    } else {
-      var bp2=_bp[DR.id];
-      if(bp2){
-        var SNAP=2,NEAR=60; // tiny hard-snap zone, large guide-show zone
-        var bp2=_bp[DR.id]; // ensure bp2 is available for snap
-        // Compute longest line width for better alignment reference
-        var _lineWidths={};
-        D.words.forEach(function(wd){
-          var _bpw=_bp[wd.id];if(!_bpw)return;
-          _lineWidths[wd.li]=(_lineWidths[wd.li]||0)+_bpw.wordW;
-        });
-        var wordCX=bp2.bx+bp2.wordW/2+nx;
-        var dC=Math.abs(wordCX-SVG_W/2);
-        var gV=document.getElementById('gV'),gH=document.getElementById('gH');
-        var svgR=document.getElementById('svg').getBoundingClientRect();
-        var vbX=(SVG_W-SVG_W/VZ)/2;
-        var screenCX=(SVG_W/2-vbX)/(SVG_W/VZ)*document.getElementById('svg').offsetWidth;
-        if(dC<NEAR){
-          // Show guide whenever near center
-          gV.style.display='block';gV.style.left=Math.round(screenCX)+'px';
-          if(dC<SNAP){
-            // Only hard-snap when very close
-            nx=SVG_W/2-(bp2.bx+bp2.wordW/2);
-            showSnap('⊕ center');
-          }
-        } else {
-          gV.style.display='none';
-        }
-        // Baseline snap — snap to ANY line's baseline
-        var WSNAP=2;var baseSnap=false;
-        var _svgH5=document.getElementById('svg').offsetHeight||1;
-        var _scaleY5=_svgH5/SVG_H;
-        // Collect all unique baselines (by+dy for each line)
-        var _baselines={};
-        D.words.forEach(function(o){
-          var _bpo=_bp[o.id];if(!_bpo)return;
-          var _byl=_bpo.by+o.dy;
-          if(!_baselines[o.li]||Math.abs(_byl-(_baselines[o.li]||0))<1)_baselines[o.li]=_byl;
-        });
-        var _WNEAR=25; // show guide this many units before snapping
-        Object.keys(_baselines).forEach(function(li){
-          if(baseSnap)return;
-          var targetDy=_baselines[li]-bp2.by; // dy needed to align to this baseline
-          var diff=Math.abs(ny-targetDy);
-          if(diff<_WNEAR){
-            var snapScreenY=Math.round(_baselines[li]*_scaleY5);
-            gH.style.display='block';gH.style.top=snapScreenY+'px';
-            if(diff<WSNAP){
-              ny=targetDy;baseSnap=true;
-              showSnap(li==w.li?'⊕ baseline':'⊕ align line '+(+li+1));
-            }
-          }
-        });
-        if(!baseSnap) gH.style.display='none';
-      }
-      w.dx=nx;w.dy=ny;
-    }
+      // A letter's own offsets turn with its word
+      var _ra=(w.rot||0)*Math.PI/180,_lx1=_mw.x*Math.cos(_ra)+_mw.y*Math.sin(_ra),_ly1=_mw.y*Math.cos(_ra)-_mw.x*Math.sin(_ra);
+      w.ltrs[DR.li].dx=DR.odx+_lx1;w.ltrs[DR.li].dy=DR.ody+_ly1;
+      (DR._lisSnap||[]).forEach(function(s){w.ltrs[s.i].dx=s.dx+_lx1;w.ltrs[s.i].dy=s.dy+_ly1;});
+    } else {w.dx=DR.odx+_mw.x;w.dy=DR.ody+_mw.y;}
     render();
   } else if(DR.mode==='lscale'){
     // Scale using vertical delta only: drag DOWN = bigger (grows upward from baseline)
@@ -2121,18 +2143,8 @@ function pMove(ex,ey){
 }
 
 function pUp(){
+  _pmFlush();
   if(!DR.on)return;DR.on=false;hideGuides();
-  // Snap letter to baseline on release if close
-  if(DR.isL&&DR.li>=0&&DR.moved){
-    var w2=gw(DR.id);
-    if(w2&&w2.ltrs[DR.li]){
-      // Only snap to baseline if user released VERY close (within 3 SVG units)
-      // Don't snap if they made a deliberate small move
-      var totalScreenDist=Math.sqrt(Math.pow(DR.sx-(DR.sx+(DR.moved?1:0)),2)); // placeholder
-      if(Math.abs(w2.ltrs[DR.li].dy)<3) w2.ltrs[DR.li].dy=0;
-      if(Math.abs(w2.ltrs[DR.li].dx)<3) w2.ltrs[DR.li].dx=0;
-    }
-  }
   // Rubber band: select words inside rect
   if(DR.kind==='focusRub'){
     document.getElementById('rubber').style.display='none';
@@ -2206,8 +2218,13 @@ document.addEventListener('mousemove',function(e){
     VPY=PAN.vy-(e.clientY-PAN.sy)*scaleY;
     applyViewZoom();return;
   }
-  pMove(e.clientX,e.clientY);
+  _freeMove=e.ctrlKey||e.metaKey;
+  _pmSoon(e.clientX,e.clientY);
 });
+// One redraw per screen frame, always with the newest mouse position; the last one is never dropped
+var _pmQ=null,_pmRaf=0;
+function _pmSoon(x,y){_pmQ=[x,y];if(!_pmRaf)_pmRaf=requestAnimationFrame(_pmFlush);}
+function _pmFlush(){cancelAnimationFrame(_pmRaf);_pmRaf=0;var q=_pmQ;_pmQ=null;if(q)pMove(q[0],q[1]);}
 document.addEventListener('mouseup',function(e){
   if(PAN.on){PAN.on=false;_spaceHeld=false;document.getElementById('cw').style.cursor='';return;}
   pUp();
@@ -2232,7 +2249,7 @@ document.getElementById('svg').addEventListener('touchstart',function(e){
   }
   e.preventDefault();
 },{passive:false});
-document.addEventListener('touchmove',function(e){if((DR.on||DRAW.active)&&e.touches.length===1){pMove(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}},{passive:false});
+document.addEventListener('touchmove',function(e){if((DR.on||DRAW.active)&&e.touches.length===1){_freeMove=false;_pmSoon(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}},{passive:false});
 document.addEventListener('touchend',pUp);
 
 var _spaceHeld=false,_shiftHeld=false;
