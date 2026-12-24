@@ -47,6 +47,12 @@ main{padding:10px 18px 60px;max-width:1300px;margin:0 auto}
 .up{color:#1a7f37}.dn{color:#b00020}
 .pace .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px}
 .pace .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.72rem;color:var(--ink2);margin-top:4px}.pace .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.dz-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;user-select:none}.dz-h h2{margin:0;font-size:1.05rem}#dzCar{display:inline-block;width:1em;transition:transform .2s;color:var(--ink2)}#dzCar.on{transform:rotate(90deg)}
+.dz-b{font-size:.78rem;font-weight:800;padding:3px 10px;border-radius:999px;background:#f3ebdf;color:var(--ink2)}.dz-b.hot{background:var(--accent);color:#fff}.dz-b.chg{background:#fff1d6;color:#8a5200}.dz-b.ok{background:#e6f4ea;color:var(--green)}
+.dz-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:12px 0}.dz-tiles .n{font-size:1.35rem;font-weight:800;line-height:1.15}.dz-tiles small{display:block;color:var(--ink2);font-size:.74rem}
+.dz-g{margin:14px 0 6px;font-weight:800;font-size:.86rem}.dz-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}.dz-r b.t{font-size:.98rem;overflow-wrap:anywhere}.dz-r .btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.dz-bars{display:flex;align-items:flex-end;gap:3px;height:44px}.dz-bars i{flex:1;background:#e8b48f;border-radius:3px 3px 0 0;min-height:2px}.dz-bars i.now{background:var(--accent)}
+#dzModal .panel{width:min(1500px,96vw);max-width:none;height:92vh;max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:#111009}#dzModal .top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff}#dzModal iframe{flex:1;border:0;width:100%}
 .filterbar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .block .open{position:absolute;right:12px;top:12px;font-size:.7rem;color:var(--muted)}
 .block .t{padding-right:86px}
@@ -224,6 +230,12 @@ section.fold>.hd h2:after{content:" ▸"}
 <body>
 <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1>NukkadTales · Dashboard</h1><span class="sub" id="asof">today, IST</span><span onclick="openLog()" title="" style="display:inline-block;width:14px;height:14px;margin-left:6px;cursor:default;opacity:.18;font-size:.7rem;line-height:14px;text-align:center;user-select:none">·</span><span class="note" id="crawlLine" style="margin-left:auto"></span><a class="btn" href="nt-team.html" style="text-decoration:none">👥 Team</a><button class="btn" onclick="openSheetPicks()">🧺 Sheet picks</button><button class="btn" id="refreshAll" onclick="refreshAll()">↻ Refresh all</button></header>
 <main>
+  <section id="dsn" class="pace" style="margin:0 0 12px">
+    <div class="dz-h" id="dzHd" onclick="dzSec()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();dzSec()}" role="button" tabindex="0" aria-expanded="false">
+      <span id="dzCar">▸</span><h2>🎨 Custom designs</h2><span id="dzSum" class="note">checking orders…</span>
+    </div>
+    <div id="dzBody" hidden></div>
+  </section>
   <div class="hd filterbar" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">
     <select id="gPreset" onchange="gPreset(this.value)" style="font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px">
       <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option><option value="mtd">This month</option><option value="lm">Last month</option><option value="custom">Custom</option>
@@ -2323,6 +2335,44 @@ async function axAdPause(adId, nm, setId) { if (!confirm(`Pause ad “${nm}” o
     h.addEventListener('click', () => { sec.classList.toggle('fold'); st[id] = sec.classList.contains('fold') ? 'fold' : 'open'; try { localStorage.setItem('nt_fold', JSON.stringify(st)); } catch {} });
   });
 })();
+// 🎨 Custom designs: which custom orders still need a design, and the Designer itself in a popup
+let _dz = null, _dzAt = 0, _dzMore = {};
+const DZ = { new: ['🆕 New, make the design', 'Make design'], changes: ['✏ Changes needed', 'Open design'], started: ['✍ Started, not saved yet', 'Continue'], saved: ['💾 Saved, waiting for OK', 'Open design'], final: ['✅ Final', 'Open design'] };
+function dzSec() { const b = document.getElementById('dzBody'), o = b.hidden; b.hidden = !o; document.getElementById('dzCar').classList.toggle('on', o); document.getElementById('dzHd').setAttribute('aria-expanded', o); if (o) { if (_dz) renderDz(); else loadDz(); } }
+async function loadDz() {
+  const sum = document.getElementById('dzSum');
+  if (!_dz && !document.getElementById('dzBody').hidden) document.getElementById('dzBody').innerHTML = '<div class="skel" style="height:90px;margin-top:10px"></div>';
+  try { _dz = await api({ action: 'designer' }); _dzAt = Date.now(); renderDz(); }
+  catch (e) { if (!_dz) { sum.textContent = 'could not read the orders'; document.getElementById('dzBody').innerHTML = `<div class="warn" style="margin-top:10px">${esc(e.message)} <button class="btn" onclick="loadDz()">Try again</button></div>`; } }
+}
+function renderDz() {
+  const d = _dz, c = d.counts, blank = d.orders.filter(o => o.no_text && o.state === 'new').length, n = c.new - blank, pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  document.getElementById('dzSum').outerHTML = `<span id="dzSum" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${n ? `<span class="dz-b hot">${pl(n, 'new order')}, make design</span>` : ''}${blank ? `<span class="dz-b chg">${blank} without text, ask the customer</span>` : ''}${c.changes ? `<span class="dz-b chg">${c.changes} need${c.changes === 1 ? 's' : ''} changes</span>` : ''}${c.started ? `<span class="dz-b">${c.started} started</span>` : ''}${!c.new && !c.changes && !c.started ? '<span class="dz-b ok">All designs made ✓</span>' : ''}</span>`;
+  const body = document.getElementById('dzBody'); if (body.hidden) return;
+  const s = d.stats, mx = Math.max(1, ...s.days.map(x => x.n)), dif = s.d30 - s.prev30;
+  const tile = (v, l) => `<div class="tile"><div class="n">${v}</div><small>${l}</small></div>`;
+  const fmt = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+  const names = a => a.map(x => `${esc(x.name)} ${x.n}`).join(' · ');
+  const row = o => `<div class="dz-r"><div style="min-width:0"><div class="note"><b>${esc(o.order)}</b> · ${esc(o.customer)} · <span${o.days >= 3 && (o.state === 'new' || o.state === 'started') ? ' style="color:var(--red);font-weight:800"' : ''}>${fmt(o.at)}${o.days ? `, ${pl(o.days, 'day')} ago` : ', today'}</span></div>
+    ${o.no_text ? '<b class="t" style="color:var(--red)">No text came with this order. Ask the customer.</b>' : `<b class="t">${o.lines.map(esc).join(' / ')}</b>`}
+    <div class="note">${esc([o.font, o.colour, o.size && o.size + '"', o.icons && pl(o.icons, 'icon'), o.qty > 1 && '×' + o.qty].filter(Boolean).join(' · '))}${o.note ? ` · 📝 ${esc(o.note)}` : ''}</div></div>
+    <button class="btn${!o.no_text && (o.state === 'new' || o.state === 'changes') ? ' go' : ''}" onclick="dzOpen('${o.itemId}')">${o.no_text ? 'Open order' : DZ[o.state][1]}</button></div>`;
+  body.innerHTML = `<div class="dz-tiles">${tile(n, 'new, to design')}${tile(c.changes, 'changes needed')}${tile(s.today, 'custom orders today')}${tile(s.d7, 'last 7 days')}${tile(s.d30, `last 30 days (${dif >= 0 ? '+' : '−'}${Math.abs(dif)} vs the 30 before)`)}${tile(s.oldest_days == null ? '—' : pl(s.oldest_days, 'day'), 'longest waiting for a design')}${tile(s.typical_hours == null ? '—' : s.typical_hours < 48 ? s.typical_hours + ' h' : Math.round(s.typical_hours / 24) + ' days', 'usual time, order to design')}</div>
+    <div class="dz-bars" role="img" aria-label="Custom orders per day, last 14 days">${s.days.map((x, i) => `<i class="${i === 13 ? 'now' : ''}" style="height:${Math.round(x.n / mx * 100)}%" title="${fmt(x.day)}: ${x.n}"></i>`).join('')}</div>
+    <div class="note" style="margin-top:4px">Custom orders per day, last 14 days${s.colours.length ? ` · colours: ${names(s.colours)}` : ''}${s.fonts.length ? ` · fonts: ${names(s.fonts)}` : ''}</div>
+    ${Object.keys(DZ).map(k => { const all = d.orders.filter(o => o.state === k); if (!all.length) return ''; const cut = _dzMore[k] ? all : all.slice(0, k === 'new' || k === 'changes' ? 15 : 5); return `<div class="dz-g">${DZ[k][0]} (${all.length})</div>${cut.map(row).join('')}${cut.length < all.length ? `<button class="btn" onclick="_dzMore['${k}']=1;renderDz()">Show all ${all.length}</button>` : ''}`; }).join('')}
+    <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="dzOpen()">Open the Designer</button><button class="btn" onclick="loadDz()">↻ Refresh</button><span class="note">Only orders that are not shipped yet · custom pieces only, no logos or mantras</span></div>`;
+}
+function dzOpen(item) {
+  const m = document.createElement('div'); m.className = 'modal open'; m.id = 'dzModal';
+  m.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Designer"><div class="top"><b>🎨 Designer</b><span class="note">Press 💾 Save when done. Edits also save by themselves.</span><button class="btn" style="margin-left:auto" onclick="dzClose()">✕ Close</button></div><iframe src="nt-designer.html${item ? '#item=' + item : ''}" title="Designer"></iframe></div>`;
+  document.body.appendChild(m); document.body.style.overflow = 'hidden'; m.querySelector('iframe').focus();
+}
+// The Designer saves on leaving, so it gets a moment before it is taken away
+function dzClose() { const m = document.getElementById('dzModal'); if (!m) return; m.style.display = 'none'; document.body.style.overflow = ''; try { m.querySelector('iframe').contentWindow._flush(); } catch {} setTimeout(() => { m.remove(); loadDz(); }, 1500); }
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.nt === 'designer') loadDz(); });
+setTimeout(loadDz, 1200);
+setInterval(() => { if (!document.hidden && Date.now() - _dzAt > 4 * 60e3) loadDz(); }, 60e3);
 // The top blocks first; the heavier sections a moment later so eight calls do not hit Shopify and Meta at once
 loadAds(); loadBlocks(); loadCrawl(); loadPace(); setTimeout(() => loadItems(), 1500);
 setTimeout(() => { loadLedger(true); loadCod(true); loadSaleDay(true); }, 2500);
