@@ -86,6 +86,13 @@ tr{transition:background .2s}tr:hover>td{background:#fdf9f3}
 .link{background:none;border:0;padding:2px 0;color:var(--accent);font-weight:800;font-size:12px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* orders */
+.of{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.of label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--ink2)}.of select,.of input{width:100%}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pills button{padding:7px 12px}.pills button b{font-weight:800;opacity:.6;margin-left:4px}.pills .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.obar{position:sticky;top:64px;z-index:10;box-shadow:0 6px 18px rgba(58,43,29,.12)}
+.ot{width:100%}.ot td{vertical-align:top}.trk{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}.trk:last-child{margin-bottom:0}.trk .aw{display:flex;gap:6px;align-items:center;white-space:nowrap}.trk a{color:var(--accent);font-weight:800;text-decoration:none}.trk a:hover{text-decoration:underline}.cpy{padding:3px 8px;font-size:12px;border-radius:7px}
+@media (max-width:760px){.ot,.ot tbody{display:block}.ot tr:first-child{display:none}.ot tr{display:grid;grid-template-columns:28px 1fr;gap:4px 8px;padding:12px 0;border-bottom:1px solid var(--line)}.ot td{display:block;border:0;padding:0;grid-column:2}.ot td:first-child{grid-column:1;grid-row:1/9}.obar{top:0}}
+
 /* sales */
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.kp div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kp b{display:block;font-size:24px;font-weight:800;line-height:1.1}.kp span{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.kp small{display:block;font-size:12px;color:var(--ink2)}
 .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;margin:6px 0 2px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -492,42 +499,136 @@ async function syncNow(skus) {
   } catch (e) { clearInterval(tm); t.done(e.message, 'bad'); }
   if (curTab === 'items') tItems(); else if (curTab === 'stock') tStock();
 }
-const STATUS = { to_book: ['To book', 'warn'], waiting: ['Waiting for quote', ''], ready: ['Ready to pack', 'ok'], packed: ['Packed', 'dk'], handed: ['Handed over', 'dk'], problem: ['Problem', 'bad'], cancelled: ['Cancelled', 'bad'] };
+const STATUS = { to_book: ['To book', 'warn'], waiting: ['Waiting for quote', ''], ready: ['Booked · to pack', 'ok'], part: ['Part shipped', 'warn'], packed: ['Packed', 'dk'], handed: ['Handed over', 'dk'], problem: ['Problem', 'bad'], shipped: ['On the way', 'dk'], delivered: ['Delivered', 'ok'], rto: ['Returning', 'bad'], cancelled: ['Cancelled', 'bad'] };
 
 // ── Orders ──
-async function tOrders(sync) {
-  if (!A.orders.length || sync) loading(8);
-  if (sync && A.orders.length) toast('Syncing orders from Shopify…', '', 1600);
-  try { const d = await adm('rs_orders', { sync: sync === true, days: 2 }); A.orders = d.orders; if (!A.items.length) await loadItems(); } catch (e) { return fail(e); }
+const istDay = t => new Date(+new Date(t) + 330 * 6e4).toISOString().slice(0, 10), dayBack = n => istDay(Date.now() - n * 864e5);
+const OF0 = { range: '30', since: '', until: '', by: 'order', status: 'open', q: '', courier: '', track: '', pay: '', item: '', type: '', gift: '', age: '', state: '', sort: 'new' };
+let OF = { ...OF0 }, OV = { n: 100, win: null, seq: 0, synced: null };
+try { OF = { ...OF0, ...JSON.parse(ls.get('rs_of') || '{}'), q: '' }; } catch (e) {}
+const RANGES = { 0: 'Today', 1: 'Yesterday', 7: 'Last 7 days', 30: 'Last 30 days', c: 'Custom' };
+function rangeOf() { if (OF.range === 'c') return { since: OF.since || dayBack(29), until: OF.until || dayBack(0) }; if (OF.range === '1') return { since: dayBack(1), until: dayBack(1) }; return { since: dayBack(Math.max(0, +OF.range - 1)), until: dayBack(0) }; }
+// What has to be loaded: always the last 30 days, so counts and search do not depend on the date picked. An order can be booked weeks after it came in.
+function needWin() { const r = rangeOf(), back = d => istDay(+new Date(d + 'T00:00:00+05:30') - 30 * 864e5); let since = OF.by === 'booked' ? back(r.since) : r.since; if (r.until >= dayBack(60) && since > dayBack(29)) since = dayBack(29); const until = r.until >= dayBack(60) ? dayBack(0) : OF.by === 'booked' ? r.until : r.until; return { since, until }; }
+const TRACK = { has: ['Has tracking ID', o => o.parcels.length], none: ['No tracking ID', o => !o.parcels.length], fail: ['Pickup failed', o => o.parcels.some(p => p.pickup_fail)], Booked: ['Booked, not picked up', o => o.parcels.some(p => p.ship === 'Booked')], 'In transit': ['In transit', o => o.parcels.some(p => p.ship === 'In transit')], 'Out for delivery': ['Out for delivery', o => o.parcels.some(p => p.ship === 'Out for delivery')], 'Delivery attempted': ['Delivery attempted', o => o.parcels.some(p => p.ship === 'Delivery attempted')], Delivered: ['Delivered', o => o.parcels.some(p => p.ship === 'Delivered')], RTO: ['Returning / returned', o => o.parcels.some(p => /^RTO/.test(p.ship))], multi: ['More than one parcel', o => o.parcels.length > 1] };
+const DONE = ['handed', 'shipped', 'delivered', 'rto', 'cancelled'];
+const OS = { open: ['Open', o => !DONE.includes(o.status)], to_book: ['To book'], waiting: ['Waiting for quote'], ready: ['Booked · to pack'], part: ['Part shipped'], packed: ['Packed'], problem: ['Problems'], handed: ['Handed over'], shipped: ['On the way'], delivered: ['Delivered'], rto: ['Returning'], cancelled: ['Cancelled'], all: ['All', () => true] };
+const inStatus = k => (OS[k] || OS.all)[1] || (o => o.status === k);
+const cName = c => { c = String(c || ''); return /blue\s*dart/i.test(c) ? 'Bluedart' : /delhivery/i.test(c) ? 'Delhivery' : /xpress/i.test(c) ? 'Xpressbees' : /shadowfax/i.test(c) ? 'Shadowfax' : /dtdc/i.test(c) ? 'DTDC' : /ekart/i.test(c) ? 'Ekart' : /ecom/i.test(c) ? 'Ecom Express' : c || 'Other'; };
+const trackUrl = (c, awb) => { const a = encodeURIComponent(awb), n = cName(c); return n === 'Delhivery' ? `https://www.delhivery.com/track-v2/package/${a}` : n === 'Xpressbees' ? `https://www.xpressbees.com/shipment/tracking?awbNo=${a}` : n === 'Shadowfax' ? `https://www.shadowfax.in/track-shipment/${a}` : n === 'Ekart' ? `https://ekartlogistics.com/shipmenttrack/${a}` : n === 'Ecom Express' ? `https://ecomexpress.in/tracking/?awb_field=${a}` : `https://app-v1.shipway.com/tracking/forward/${a}/`; };
+const skusOf = o => o.lines.filter(l => l.kind === 'ready').flatMap(l => l.parts && l.parts.length ? l.parts.map(p => p.sku) : [l.sku]);
+async function copyTxt(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg, 'ok', 1600); } catch (e) { modal(`<h3>Copy</h3><textarea style="width:100%;height:160px">${esc(t)}</textarea><div class="row"><span class="sp"></span><button data-close>Close</button></div>`, m => m.querySelector('textarea').select()); } }
+
+async function tOrders(sync, quiet) {
+  const w = needWin(), seq = ++OV.seq;
+  if (!quiet && !(A.orders.length && $('oList'))) loading(8);
+  if (sync === true) toast('Syncing orders from Shopify…', '', 1600);
+  try {
+    const [d] = await Promise.all([adm('rs_orders', { sync: sync === true, days: 2, ...w }), A.items.length ? null : loadItems()]);
+    if (seq !== OV.seq || curTab !== 'orders') return;
+    for (const o of d.orders) o.parcels ||= o.awb ? [{ awb: o.awb, carrier: o.carrier || '', booked_at: null, ship: 'Booked' }] : [];
+    A.orders = d.orders; OV.win = { since: d.since || w.since, until: d.until || w.until }; OV.synced = d.synced;
+    if (d.sync_error) toast('Shopify did not answer, showing the last sync: ' + d.sync_error, 'warn', 5000);
+  } catch (e) { if (seq !== OV.seq) return; return A.orders.length && $('oList') ? toast(e.message, 'bad', 5000) : fail(e); }
   renderOrders();
 }
+function match(o, skip) {
+  const q = OF.q.trim().toLowerCase();
+  // A search looks through everything loaded, whatever the filters say
+  if (q) return `${o.order_name} ${o.customer} ${o.city} ${o.state} ${o.zip} ${o.lines.map(l => l.name).join(' ')} ${o.parcels.map(p => p.awb + ' ' + (p.ref || '')).join(' ')}`.toLowerCase().includes(q);
+  const r = rangeOf(), inR = t => { const d = istDay(t); return d >= r.since && d <= r.until; };
+  if (OF.by === 'booked' ? !o.parcels.some(p => p.booked_at && inR(p.booked_at)) : !inR(o.created_at)) return false;
+  if (OF.courier && !o.parcels.some(p => cName(p.carrier) === OF.courier)) return false;
+  if (OF.track && TRACK[OF.track] && !TRACK[OF.track][1](o)) return false;
+  if (OF.pay && o.payment !== OF.pay) return false;
+  if (OF.item && !skusOf(o).includes(OF.item)) return false;
+  if (OF.type === 'mixed' ? !o.mixed : OF.type === 'plain' ? o.mixed : OF.type === 'edited' ? !(o.edits || []).length : false) return false;
+  if (OF.gift && !o.gift_wrap) return false;
+  if (OF.age && o.age_days < +OF.age) return false;
+  if (OF.state && o.state !== OF.state) return false;
+  return skip || inStatus(OF.status)(o);
+}
+function listOrders() {
+  const l = A.orders.filter(o => match(o)), bk = o => Math.max(0, ...o.parcels.map(p => +new Date(p.booked_at || 0)));
+  const S = { new: (a, b) => new Date(b.created_at) - new Date(a.created_at), old: (a, b) => new Date(a.created_at) - new Date(b.created_at), booked: (a, b) => bk(b) - bk(a), amt: (a, b) => b.total - a.total };
+  return l.sort(S[OF.sort] || S.new);
+}
+const MORE = ['courier', 'track', 'pay', 'item', 'type', 'gift', 'age', 'state'];
 function renderOrders() {
-  const F = { open: o => !['handed', 'cancelled'].includes(o.status), to_book: o => o.status === 'to_book', waiting: o => o.status === 'waiting', ready: o => o.status === 'ready', packed: o => o.status === 'packed', problem: o => o.status === 'problem', mixed: o => o.mixed && !['handed', 'cancelled'].includes(o.status), all: () => true };
-  const cnt = k => A.orders.filter(F[k]).length;
-  const list = A.orders.filter(F[A.filter]);
-  A.sel = new Set([...A.sel].filter(n => list.some(o => o.order_name === n)));
-  const lineTxt = o => o.lines.map(l => l.kind === 'ready' ? `${l.qty}× ${esc(l.name)}` : `<span class="m">${l.qty}× quote “${esc(l.name)}” ${l.found || 0}/${l.need || l.qty} painted</span><div class="pb thin ${(l.found || 0) >= (l.need || l.qty) ? 'ok' : 'warn'}" style="max-width:180px"><i style="width:${pct(l.found || 0, l.need || l.qty)}%"></i></div>`).join('<br>');
   still(view(), 'orders');
-  const open = A.orders.filter(F.open), stage = k => open.filter(o => o.status === k).length, shipped = open.filter(o => o.status === 'packed').length;
-  view().innerHTML = `<div class="card row">${['open', 'to_book', 'waiting', 'ready', 'packed', 'problem', 'mixed', 'all'].map(k => `<button data-f="${k}" class="${A.filter === k ? 'p' : ''}">${({ open: 'Open', to_book: 'To book', waiting: 'Waiting', ready: 'Ready', packed: 'Packed', problem: 'Problems', mixed: 'Mixed', all: 'All' })[k]} ${cnt(k)}</button>`).join('')}<span class="sp"></span><button id="oSync">↻ Sync orders</button></div>
-    ${open.length ? `<div class="card">${pb(shipped, open.length, 'ok', `Open orders packed · ${stage('to_book')} to book · ${stage('waiting')} waiting for a quote · ${stage('ready')} ready · ${stage('problem')} problems`)}</div>` : ''}
-    <div class="card row"><span class="m">${A.sel.size} selected</span><button id="oBook" ${A.sel.size ? '' : 'disabled'}>🚚 Book courier</button><button id="oPick" ${A.sel.size ? '' : 'disabled'}>🧾 Pick list</button><button id="oSlips" ${A.sel.size ? '' : 'disabled'}>🖨️ Packing slips</button></div>
-    <div class="card tw"><table><tr><th><input type="checkbox" id="oAll"></th><th>Order</th><th>Pieces</th><th>Status</th><th>AWB</th><th></th></tr>
-    ${list.map(o => { const [t, c] = STATUS[o.status] || [o.status, '']; return `<tr><td><input type="checkbox" data-sel="${esc(o.order_name)}" ${A.sel.has(o.order_name) ? 'checked' : ''}></td>
-      <td><b>${esc(o.order_name)}</b><div class="m">${dayOnly(o.created_at)} · ${esc(o.customer || '')} · ${esc(o.city || '')}</div><div class="m">${o.payment === 'cod' ? 'COD' : 'Prepaid'} · ${rs(o.total)}${o.gift_wrap ? ' · 🎁 gift' : ''}${o.split ? ' · split' : ''}</div></td>
+  const uniq = f => [...new Set(A.orders.flatMap(f).filter(Boolean))].sort(), opt = (v, t, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
+  const sel = (k, label, opts) => `<label>${label}<select data-of="${k}">${opts.map(([v, t]) => opt(v, t, OF[k])).join('')}</select></label>`;
+  const keep = (list, k) => OF[k] && !list.includes(OF[k]) ? [OF[k], ...list] : list, r = rangeOf();
+  view().innerHTML = `<div class="card">
+      <div class="row"><input id="oQ" type="search" placeholder="Search order, name, tracking ID, city, piece…" value="${esc(OF.q)}" style="flex:1;min-width:220px" aria-label="Search orders"><span class="m">${OV.synced ? 'Synced ' + fmtD(OV.synced) : ''}</span><button id="oSync">↻ Sync</button></div>
+      <div class="row" style="margin-top:10px"><div class="pills" id="oDays">${Object.entries(RANGES).sort((a, b) => (a[0] === 'c') - (b[0] === 'c')).map(([k, t]) => `<button data-range="${k}" class="${OF.range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <span class="row" style="flex-wrap:nowrap"><input type="date" id="oS" value="${r.since}" max="${dayBack(0)}" aria-label="From date"><span class="m">to</span><input type="date" id="oU" value="${r.until}" max="${dayBack(0)}" aria-label="To date"></span>
+        <select data-of="by" aria-label="Which date">${opt('order', 'by order date', OF.by)}${opt('booked', 'by booked date', OF.by)}</select></div>
+      <div class="of" style="margin-top:12px">
+        ${sel('track', 'Tracking', [['', 'Any'], ...Object.entries(TRACK).map(([k, v]) => [k, v[0]])])}
+        ${sel('courier', 'Courier', [['', 'Any'], ...keep(uniq(o => o.parcels.map(p => cName(p.carrier))), 'courier').map(x => [x, x])])}
+        ${sel('pay', 'Payment', [['', 'Any'], ['cod', 'COD'], ['prepaid', 'Prepaid']])}
+        ${sel('item', 'Piece', [['', 'Any'], ...keep(uniq(skusOf), 'item').map(x => [x, itemName(x)]).sort((a, b) => a[1].localeCompare(b[1]))])}
+        ${sel('type', 'Order type', [['', 'Any'], ['plain', 'Ready pieces only'], ['mixed', 'With a quote'], ['edited', 'Edited by admin']])}
+        ${sel('gift', 'Gift wrap', [['', 'Any'], ['1', 'Gift wrapped']])}
+        ${sel('age', 'Waiting since', [['', 'Any'], ['2', '2+ days'], ['5', '5+ days'], ['10', '10+ days']])}
+        ${sel('state', 'State', [['', 'Any'], ...keep(uniq(o => [o.state]), 'state').map(x => [x, x])])}
+        ${sel('sort', 'Sort', [['new', 'Newest first'], ['old', 'Oldest first'], ['booked', 'Last booked first'], ['amt', 'Highest amount']])}
+      </div></div>
+    <div class="card pills" id="oPills"></div><div class="card row obar" id="oBar"></div><div class="card tw" id="oList"></div>`;
+  const set = (patch, shell) => { Object.assign(OF, patch); ls.set('rs_of', JSON.stringify({ ...OF, q: '' })); OV.n = 100; const w = needWin(); if (!OV.win || w.since < OV.win.since || w.until > OV.win.until) { if (shell) renderOrders(); $('oList').innerHTML = '<div class="m" style="padding:20px">Loading these dates…</div>'; return tOrders(false, true); } if (shell) renderOrders(); else drawOrders(); };
+  let t; $('oQ').oninput = e => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => { OF.q = v; OV.n = 100; drawOrders(); }, 150); };
+  $('oSync').onclick = () => tOrders(true, true);
+  view().querySelectorAll('[data-range]').forEach(b => b.onclick = () => set(b.dataset.range === 'c' ? { range: 'c', ...rangeOf() } : { range: b.dataset.range }, true));
+  const dates = () => { const a = $('oS').value, b = $('oU').value; if (!a || !b) return; if (a > b) return warn('The first date is after the last one'); if ((new Date(b) - new Date(a)) / 864e5 > (OF.by === 'booked' ? 60 : 92)) return warn('Pick a shorter range'); set({ range: 'c', since: a, until: b }, true); };
+  $('oS').onchange = dates; $('oU').onchange = dates;
+  view().querySelectorAll('[data-of]').forEach(x => x.onchange = () => set({ [x.dataset.of]: x.value }));
+  OV.set = set; drawOrders();
+}
+function drawOrders() {
+  if (!$('oList')) return;
+  const q = OF.q.trim(), base = A.orders.filter(o => match(o, true)), list = listOrders(), on = MORE.filter(k => OF[k]).length;
+  A.sel = new Set([...A.sel].filter(n => list.some(o => o.order_name === n)));
+  $('oPills').innerHTML = q ? `<span class="m">Searching everything loaded (${dayOnly(OV.win.since)} – ${dayOnly(OV.win.until)}), filters paused</span>` : Object.keys(OS).map(k => { const n = base.filter(inStatus(k)).length; return n || k === OF.status || ['open', 'all', 'to_book'].includes(k) ? `<button data-f="${k}" class="${OF.status === k ? 'on' : ''}">${OS[k][0]}<b>${n}</b></button>` : ''; }).join('') + (on ? `<button id="oClr" class="link" style="margin-left:auto">✕ Clear ${on} filter${on > 1 ? 's' : ''}</button>` : '');
+  const lineTxt = o => o.lines.map(l => l.kind === 'ready' ? `${l.qty}× ${esc(l.name)}` : `<span class="m">${l.qty}× quote “${esc(l.name)}”${l.color ? ' · ' + esc(l.color) : ''} · ${l.found || 0}/${l.need || l.qty} painted</span>`).join('<br>');
+  const shipCls = p => p.pickup_fail || /^RTO|attempted/.test(p.ship) ? 'bad' : p.ship === 'Delivered' ? 'ok' : p.ship === 'Booked' ? 'warn' : 'dk';
+  const trk = o => o.parcels.map(p => `<div class="trk"><div class="aw"><a href="${esc(trackUrl(p.carrier, p.awb))}" target="_blank" rel="noopener" title="Track this parcel">${esc(p.awb)} ↗</a><button class="cpy" data-cp="${esc(p.awb)}" aria-label="Copy tracking ID ${esc(p.awb)}">Copy</button></div><div><span class="chip ${shipCls(p)}">${p.pickup_fail ? 'Pickup failed' : esc(p.ship)}</span></div><div class="m">${esc(cName(p.carrier))}${p.booked_at ? ' · booked ' + dayOnly(p.booked_at) : ''}${p.extra ? ` · extra parcel${p.ref ? ' ' + esc(p.ref) : ''}` : ''}</div></div>`).join('') || (o.cancelled ? '—' : '<span class="m">Not booked</span>');
+  const page = list.slice(0, OV.n);
+  $('oList').innerHTML = `<table class="ot"><tr><th style="width:28px"></th><th>Order</th><th>Pieces</th><th>Status</th><th>Tracking</th><th></th></tr>
+    ${page.map(o => { const [t, c] = STATUS[o.status] || [o.status, '']; return `<tr><td><input type="checkbox" data-sel="${esc(o.order_name)}" aria-label="Select ${esc(o.order_name)}" ${A.sel.has(o.order_name) ? 'checked' : ''}></td>
+      <td><b>${esc(o.order_name)}</b> <span class="m">${dayOnly(o.created_at)}</span><div>${esc(o.customer || '')}</div><div class="m">${esc([o.city, o.state].filter(Boolean).join(', '))} · ${o.payment === 'cod' ? 'COD' : 'Prepaid'} ${rs(o.total)}${o.gift_wrap ? ' · 🎁 gift' : ''}${o.split ? ' · split' : ''}</div></td>
       <td>${lineTxt(o)}</td>
-      <td><span class="chip ${c}">${t}</span>${o.status === 'waiting' && o.age_days >= 5 ? `<div class="chip bad" style="margin-top:4px">${o.age_days} days</div>` : ''}${o.problem ? `<div class="m" style="color:var(--bad)">${esc(o.problem)}</div>` : ''}${o.packed_by ? `<div class="m">by ${esc(o.packed_by)}</div>` : ''}</td>
-      <td>${o.awb ? `${esc(o.awb)}<div class="m">${esc(o.carrier || '')}</div>` : '—'}</td>
-      <td class="row">${!o.packed_at && !o.cancelled ? `<button data-edit="${esc(o.order_name)}">Edit</button>` : ''}${o.pack_id ? `<button data-photo="${o.pack_id}">📷</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="m">No orders here.</td></tr>'}</table></div>`;
-  view().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { A.filter = b.dataset.f; renderOrders(); });
-  $('oSync').onclick = () => tOrders(true);
-  view().querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { c.checked ? A.sel.add(c.dataset.sel) : A.sel.delete(c.dataset.sel); renderOrders(); });
-  $('oAll').onchange = e => { list.forEach(o => e.target.checked ? A.sel.add(o.order_name) : A.sel.delete(o.order_name)); renderOrders(); };
-  view().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editOrder(A.orders.find(o => o.order_name === b.dataset.edit)));
-  view().querySelectorAll('[data-photo]').forEach(b => b.onclick = async () => { try { const d = await adm('rs_photo', { pack_id: +b.dataset.photo }); modal(`<img src="${esc(d.url)}" style="width:100%;border-radius:12px">`); } catch (e) { toast(e.message, 'bad'); } });
-  $('oBook').onclick = () => bookOrders([...A.sel]);
-  $('oPick').onclick = () => pickList([...A.sel]);
-  $('oSlips').onclick = () => printSlips([...A.sel]);
+      <td><span class="chip ${c}">${t}</span>${!DONE.includes(o.status) && o.age_days >= 5 ? ` <span class="chip bad">${o.age_days} days</span>` : ''}${o.problem ? `<div class="m" style="color:var(--bad)">${esc(o.problem)}</div>` : ''}${o.packed_by ? `<div class="m">by ${esc(o.packed_by)}</div>` : ''}</td>
+      <td>${trk(o)}</td>
+      <td><div class="row">${!o.packed_at && !o.cancelled && !DONE.includes(o.status) ? `<button data-edit="${esc(o.order_name)}">Edit</button>` : ''}${o.pack_id ? `<button data-photo="${o.pack_id}" aria-label="Box photo">📷</button>` : ''}</div></td></tr>`; }).join('')}</table>
+    ${list.length ? '' : `<div class="m" style="padding:22px;text-align:center">${q ? `Nothing for “${esc(q)}” in these dates. <button id="oOld">Look in older orders</button>` : `No orders match. ${on ? 'Clear a filter or pick other dates.' : 'Pick other dates or another status.'}`}</div>`}
+    ${list.length > page.length ? `<div style="text-align:center;padding:12px"><button id="oMore">Show 100 more · ${page.length} of ${list.length}</button></div>` : ''}`;
+  drawBar(list);
+  $('oPills').querySelectorAll('[data-f]').forEach(b => b.onclick = () => OV.set({ status: b.dataset.f }));
+  if ($('oClr')) $('oClr').onclick = () => OV.set(Object.fromEntries(MORE.map(k => [k, ''])), true);
+  if ($('oMore')) $('oMore').onclick = () => { OV.n += 100; drawOrders(); };
+  if ($('oOld')) $('oOld').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Looking…'; try { const o = (await adm('rs_pack_open', { code: q.replace(/^#/, '') })).order; o.parcels ||= []; if (!A.orders.some(x => x.order_name === o.order_name)) A.orders.push(o); OF.q = $('oQ').value = o.order_name; } catch (x) { toast(x.message, 'warn', 4000); } drawOrders(); };
+  const L = $('oList');
+  L.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { c.checked ? A.sel.add(c.dataset.sel) : A.sel.delete(c.dataset.sel); drawBar(list); });
+  L.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => copyTxt(b.dataset.cp, 'Tracking ID copied'));
+  L.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editOrder(A.orders.find(o => o.order_name === b.dataset.edit)));
+  L.querySelectorAll('[data-photo]').forEach(b => b.onclick = async () => { try { const d = await adm('rs_photo', { pack_id: +b.dataset.photo }); modal(`<img src="${esc(d.url)}" alt="Box photo" style="width:100%;border-radius:12px">`); } catch (e) { toast(e.message, 'bad'); } });
+}
+function drawBar(list) {
+  const n = A.sel.size, pick = n ? list.filter(o => A.sel.has(o.order_name)) : list, awbs = pick.flatMap(o => o.parcels.map(p => p.awb)), book = pick.filter(o => !o.parcels.length && !['cancelled', 'handed', 'packed'].includes(o.status)).length, dis = n ? '' : 'disabled';
+  $('oBar').innerHTML = `<label class="row" style="font-weight:700"><input type="checkbox" id="oAll" ${n && n === list.length ? 'checked' : ''}> ${n ? `${n} selected` : `Select all ${list.length}`}</label><span class="m">${rs(pick.reduce((t, o) => t + (+o.total || 0), 0))} · ${pick.filter(o => o.parcels.length).length} with tracking</span><span class="sp"></span>
+    <button id="oBook" class="${n && book ? 'a' : ''}" ${n && book ? '' : 'disabled'}>🚚 Book courier${n && book ? ' ' + book : ''}</button><button id="oPick" ${dis}>🧾 Pick list</button><button id="oSlips" ${dis}>🖨️ Slips</button><button id="oAwb" ${awbs.length ? '' : 'disabled'}>Copy ${awbs.length} tracking IDs</button><button id="oCsv" ${list.length ? '' : 'disabled'}>⬇ CSV</button>`;
+  $('oAll').onchange = e => { A.sel = new Set(e.target.checked ? list.map(o => o.order_name) : []); $('oList').querySelectorAll('[data-sel]').forEach(c => c.checked = e.target.checked); drawBar(list); };
+  $('oBook').onclick = () => bookOrders([...A.sel]); $('oPick').onclick = () => pickList([...A.sel]); $('oSlips').onclick = () => printSlips([...A.sel]);
+  $('oAwb').onclick = () => copyTxt(awbs.join('\n'), `${awbs.length} tracking IDs copied`);
+  $('oCsv').onclick = () => ordersCsv(pick);
+}
+function ordersCsv(list) {
+  // a cell starting with = + - @ would run as a formula in Excel
+  const c = v => { v = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+  const rows = [['Order', 'Order date', 'Customer', 'City', 'State', 'Pincode', 'Payment', 'Amount', 'Pieces', 'Status', 'Tracking ID', 'Courier', 'Courier status', 'Booked on']];
+  for (const o of list) { const p = o.parcels; rows.push([o.order_name, istDay(o.created_at), o.customer, o.city, o.state, o.zip, o.payment === 'cod' ? 'COD' : 'Prepaid', o.total, o.lines.map(l => `${l.qty}x ${l.name}`).join('; '), (STATUS[o.status] || [o.status])[0], p.map(x => x.awb).join(' / '), p.map(x => cName(x.carrier)).join(' / '), p.map(x => x.pickup_fail ? 'Pickup failed' : x.ship).join(' / '), p.map(x => x.booked_at ? istDay(x.booked_at) : '').join(' / ')]); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(c).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = `orders-${dayBack(0)}.csv`; a.click();
 }
 
 function editOrder(o) {
@@ -571,7 +672,7 @@ function parcelFor(o) {
   return { kg: Math.max(.5, Math.ceil(g / 500) / 2), l: l || 24, b: b || 18, h: Math.max(5, Math.round(h) || 5 * n) };
 }
 async function bookOrders(names) {
-  const os = names.map(n => A.orders.find(o => o.order_name === n)).filter(o => o && !o.awb && !['cancelled', 'handed', 'packed'].includes(o.status));
+  const os = names.map(n => A.orders.find(o => o.order_name === n)).filter(o => o && !o.awb && !(o.parcels || []).length && !['cancelled', 'handed', 'packed'].includes(o.status));
   if (!os.length) return warn('Nothing to book: the selected orders already have an AWB or are not bookable.');
   const pv = {};
   modal(`<h3>Book ${os.length} order(s)</h3><div id="bkPb" style="margin-bottom:10px"><div class="pbl"><span>Checking couriers and rates…</span></div><div class="pb ind"><i></i></div></div><div id="bkBody" class="m"></div>`, async (m, close) => {
