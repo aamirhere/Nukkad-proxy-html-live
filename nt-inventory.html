@@ -3912,7 +3912,7 @@ async function ordersSuggest(v) {
   if (!q) { box.style.display = 'none'; return; }
   const seen = new Set();
   const hits = [];
-  for (const p of dispatchDesignSource()) {
+  for (const p of dispatchDesignSource(true)) {
     if (!p.title) continue;
     const nt = _dNorm(p.title);
     if (!nt.includes(q) || seen.has(nt)) continue;
@@ -4639,7 +4639,7 @@ function addEmgSearchFn(inp) {
   const q = inp.value.trim().toLowerCase();
   const dd = document.getElementById('addEmgDropdown');
   if (q.length < 1) { dd.style.display = 'none'; return; }
-  const src = dispatchDesignSource();
+  const src = dispatchDesignSource().filter(p => !p.ready);
   const matches = src.filter(p => p.title && p.title.toLowerCase().includes(q)).slice(0, 12);
   if (!matches.length) { dd.style.display = 'none'; return; }
   dd.innerHTML = matches.map(p =>
@@ -5290,15 +5290,33 @@ async function loadAmazonOnlyDesigns() {
 // Draft and archived designs stay out of every picker so a wrong pick cannot land on them; one still holding stock,
 // or still sold on Amazon, stays visible
 function isHiddenProduct(p) { return !!(p.status && p.status !== 'active' && !p.manual && !((p.stock || 0) > 0) && !_amazonHandles.has(p.handle)); }
-function dispatchDesignSource() {
+// Single pieces of the wooden collection, metal desk words, diaries, trays and totes. They are counted at the packing
+// station, so load_products leaves them out; Dispatch picks them by the names the team uses.
+let _readyDesigns = [], _readyLoading = null;
+function readyTitle(i) {
+  const n = [i.name, i.variant].filter(Boolean).join(' · ');
+  if (/desk word/i.test(n)) return `${n} (metal)`;
+  return /^SS-/.test(i.sku) && !/tote/i.test(n) ? `Sabr Shukr ${n.charAt(0).toLowerCase()}${n.slice(1)}` : n;
+}
+function loadReadyDesigns() {
+  if (_readyDesigns.length) return Promise.resolve();
+  return (_readyLoading ||= api({ action: 'rs_items' }).then(r => {
+    _readyDesigns = (r.items || []).filter(i => i.active && !(i.bundle && i.bundle.length) && i.handle).map(i => ({ handle: i.handle, title: readyTitle(i), ready: true }));
+  }).catch(() => {}).finally(() => { _readyLoading = null; }));
+}
+const isCombo = p => /\+\s*free tote/i.test(p.title || '');
+// `orders`: the Orders search still finds combos; ready pieces have no rows there
+function dispatchDesignSource(orders) {
   const base = allProducts.length ? allProducts.filter(p => !isHiddenProduct(p))
     : _designIndex.length ? _designIndex
     : allEmgGroups.map(g => ({ handle: g.handle, title: g.title }));
-  return [...base, ..._amazonOnlyDesigns];
+  if (orders) return [...base, ..._amazonOnlyDesigns];
+  const ready = new Set(_readyDesigns.map(p => p.handle));
+  return [...base.filter(p => !isCombo(p) && !ready.has(p.handle)), ..._amazonOnlyDesigns.filter(p => !ready.has(p.handle)), ..._readyDesigns];
 }
 
 function openDispatchModal() {
-  loadAmazonOnlyDesigns();
+  loadAmazonOnlyDesigns(); loadReadyDesigns();
   if (!Object.keys(_printLinks).length) loadPrintData();
   _dispatchRows = [{}];
   _dispatchType = 'emg';
@@ -5309,6 +5327,7 @@ function openDispatchModal() {
 }
 
 function openDispatchModalForDate(date) {
+  loadReadyDesigns();
   if (!Object.keys(_printLinks).length) loadPrintData();
   _dispatchRows = [{}];
   _dispatchType = 'emg';
@@ -5581,6 +5600,7 @@ async function submitDispatch(btn) {
 
 // ── DISPATCH HISTORY ──────────────────────────────────────────────────────────
 async function loadDispatchView() {
+  loadReadyDesigns();
   const el = document.getElementById('dispatchView');
   el.innerHTML = [...Array(3)].map(() => '<div class="loading-row" style="height:70px;border-radius:10px;margin-bottom:10px"></div>').join('');
   try {
