@@ -10,6 +10,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=DM+Sans:opsz,wght@9..40,100..1000&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Abril+Fatface&family=Lobster&family=Oswald:wght@200..700&family=Bebas+Neue&family=Noto+Sans+Devanagari:wght@100..900&family=Noto+Nastaliq+Urdu:wght@400..700&family=Noto+Sans+Gurmukhi:wght@100..900&family=Noto+Serif+Devanagari:wght@100..900&family=Pacifico&family=Montserrat:wght@100..900&family=Teko:wght@300..700&family=Comic+Neue:wght@400;700&family=Amaranth:ital,wght@0,400;0,700;1,400&family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:"Recoleta";src:url("https://cdn.shopify.com/s/files/1/0777/5636/7123/files/Recoleta_SemiBold.ttf");font-display:swap;}
+@font-face{font-family:"NT Indic";src:url("fonts/malayalam.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0D00-0D7F;}
+@font-face{font-family:"NT Indic";src:url("fonts/tamil.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0B80-0BFF;}
+@font-face{font-family:"NT Indic";src:url("fonts/telugu.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0C00-0C7F;}
+@font-face{font-family:"NT Indic";src:url("fonts/kannada.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0C80-0CFF;}
+@font-face{font-family:"NT Indic";src:url("fonts/bengali.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0980-09FF;}
+@font-face{font-family:"NT Indic";src:url("fonts/gujarati.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0A80-0AFF;}
+@font-face{font-family:"NT Indic";src:url("fonts/odia.ttf");font-weight:100 900;font-display:swap;unicode-range:U+0B00-0B7F;}
 @font-face{font-family:"Andalusia";src:url("https://cdn.shopify.com/s/files/1/0777/5636/7123/files/Andalusia.ttf");font-display:swap;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{--bg:#111009;--panel:#1a1814;--p2:#201e1a;--b:#2d2a25;--b2:#3a3530;--tx:#ede8e0;--mu:#7a7268;--fa:#2a2722;--ac:#c47a45;--gr:#2d7d46;}
@@ -272,28 +279,11 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
         </div>
         <div class="tr"><span class="trl">Kern</span><input class="tsl" type="range" id="tkn" min="-80" max="200" value="0" step="0.5" oninput="tAdj('k',+this.value)"><span class="trv" id="tvk">0</span><button class="trs" onclick="tRst('k')">↺</button></div>
         <div class="tr"><span class="trl">Scale</span><input class="tsl" type="range" id="tsc" min="0.05" max="5" value="1" step="0.02" oninput="tAdj('s',+this.value)"><span class="trv" id="tvs">1.00</span><button class="trs" onclick="tRst('s')">↺</button></div>
-        <div id="trWarpAxis" style="display:none;gap:4px;padding:2px 0;align-items:center;"><span class="trl">Axis</span><button id="warpAxisH" onclick="setWarpAxis('h')" style="flex:1;font-size:10px;padding:3px 4px;border-radius:5px;border:1px solid var(--ac);background:var(--ac);color:#111;cursor:pointer;font-weight:700;">— H</button><button id="warpAxisV" onclick="setWarpAxis('v')" style="flex:1;font-size:10px;padding:3px 4px;border-radius:5px;border:1px solid var(--b);background:none;color:var(--mu);cursor:pointer;font-weight:700;">| V</button></div>
-        <div class="tr" id="trWarpSide" style="display:none;gap:4px;padding:2px 0;align-items:center;"><span class="trl">Move</span><button class="sbtn" id="btnSideTop" onclick="setWarpSide('top')" style="flex:1;font-size:10px;padding:3px 4px;border-radius:5px;border:1px solid var(--ac);background:var(--ac);color:#111;cursor:pointer;font-weight:700;">↑ Top</button><button class="sbtn" id="btnSideBottom" onclick="setWarpSide('bottom')" style="flex:1;font-size:10px;padding:3px 4px;border-radius:5px;border:1px solid var(--b);background:none;color:var(--mu);cursor:pointer;font-weight:700;">↓ Bottom</button></div>
-        <div class="tr" id="trWarpXf" style="display:none"><span class="trl">X from</span><input class="tsl" type="range" id="slWxf" min="0" max="1" step="0.01" value="0" oninput="setWarpX('xFrom',+this.value)"><span class="trv" id="tvwxf">0%</span><button class="trs" onclick="setWarpX('xFrom',0)">↺</button></div>
-        <div class="tr" id="trWarpXt" style="display:none"><span class="trl">X to</span><input class="tsl" type="range" id="slWxt" min="0" max="1" step="0.01" value="1" oninput="setWarpX('xTo',+this.value)"><span class="trv" id="tvwxt">100%</span><button class="trs" onclick="setWarpX('xTo',1)">↺</button></div>
-        <div class="tr" id="trWarpRot" style="display:none"><span class="trl">Part rot</span><input class="tsl" type="range" id="slWrot" min="-180" max="180" step="1" value="0" oninput="setWarpX('rot',+this.value)"><span class="trv" id="tvwrot">0°</span><button class="trs" onclick="setWarpX('rot',0)">↺</button></div>
-        <div class="tr" id="trWarpSy" style="display:none"><span class="trl" id="lblCutLine">Cut line</span><input class="tsl" type="range" id="twarpsy" min="0.01" max="0.99" value="0.5" step="0.01" oninput="tAdj('wsy',+this.value)"><span class="trv" id="tvwsy">50%</span><button class="trs" onclick="tRst('wsy')">↺</button></div>
-        <div class="tr" id="trWarpDy" style="display:none"><span class="trl">Top ↕</span><input class="tsl" type="range" id="twarpdy" min="-300" max="300" value="0" step="1" oninput="tAdj('wdy',+this.value)"><span class="trv" id="tvwdy">0</span><button class="trs" onclick="tRst('wdy')">↺</button></div>
-        <div class="tr" id="trWarpDx" style="display:none"><span class="trl">Top ↔</span><input class="tsl" type="range" id="twarpdx" min="-300" max="300" value="0" step="1" oninput="tAdj('wdx',+this.value)"><span class="trv" id="tvwdx">0</span><button class="trs" onclick="tRst('wdx')">↺</button></div>
-        <div id="trWarpScaleMode" style="display:none;gap:4px;padding:2px 0;align-items:center;">
-          <span class="trl" style="font-size:9px">Scale</span>
-          <button id="warpModeU" onclick="setWarpScaleMode('uniform')" style="flex:1;font-size:9px;padding:2px 4px;border-radius:4px;border:1px solid var(--ac);background:var(--ac);color:#111;cursor:pointer;">⛶ Uniform</button>
-          <button id="warpModeFr" onclick="setWarpScaleMode('free')" style="flex:1;font-size:9px;padding:2px 4px;border-radius:4px;border:1px solid var(--b);background:none;color:var(--mu);cursor:pointer;">⇔⇕ Free</button>
-        </div>
-        <div class="tr" id="trWarpSc" style="display:none"><span class="trl">Scale %</span><input class="tsl" type="range" id="twarpsc" min="0.05" max="5.0" value="1" step="0.01" oninput="tAdj('wsc',+this.value)"><span class="trv" id="tvwsc">100%</span><button class="trs" onclick="tRst('wsc')">↺</button></div>
-        <div class="tr" id="trWarpScx" style="display:none"><span class="trl">Width %</span><input class="tsl" type="range" id="twarpscx" min="0.05" max="5.0" value="1" step="0.01" oninput="tAdj('wscx',+this.value)"><span class="trv" id="tvwscx">100%</span><button class="trs" onclick="tRst('wscx')">↺</button></div>
-        <div class="tr" id="trWarpScy" style="display:none"><span class="trl">Height %</span><input class="tsl" type="range" id="twarpscy" min="0.05" max="5.0" value="1" step="0.01" oninput="tAdj('wscy',+this.value)"><span class="trv" id="tvwscy">100%</span><button class="trs" onclick="tRst('wscy')">↺</button></div>
         <div class="tr"><span class="trl">Rotate</span><input class="tsl" type="range" id="trt" min="-180" max="180" value="0" step="1" oninput="tAdj('r',+this.value)"><span class="trv" id="tvr">0°</span><button class="trs" onclick="tRst('r')">↺</button></div>
       </div>
       <div class="trst" id="tsnap"></div>
       <div class="tbr">
         <button class="tb2 ac" id="tbMd" onclick="cycleMode()">⇄ Letter</button>
-        <button class="tb2" id="tbWarp" onclick="toggleWarp()" style="display:none;color:var(--ac);border:1px solid var(--ac);" title="Split letter — drag top half">✂ Warp</button>
         <button class="tb2" id="tbPts" onclick="peEnter()" style="color:var(--ac);border:1px solid var(--ac);" title="Edit the shape of this letter point by point">✎ Points</button>
         <button class="tb2" id="tbLZ" onclick="letterZOrder(1)" style="display:none">↑ Ltr</button>
         <button class="tb2" id="tbLZb" onclick="letterZOrder(-1)" style="display:none">↓ Ltr</button>
@@ -835,6 +825,10 @@ var FONTS={
   recoleta:{f:'"Recoleta",serif',w:600,s:'normal'}
 };
 
+// Malayalam, Tamil and the like: letters a font lacks come from here, not from whatever the computer happens to have
+var _SCRIPTS=[[/[\u0D00-\u0D7F]/,'malayalam'],[/[\u0B80-\u0BFF]/,'tamil'],[/[\u0C00-\u0C7F]/,'telugu'],[/[\u0C80-\u0CFF]/,'kannada'],[/[\u0980-\u09FF]/,'bengali'],[/[\u0A80-\u0AFF]/,'gujarati'],[/[\u0B00-\u0B7F]/,'odia']];
+function _stack(f){f=String(f||'');if(f.indexOf('NT Indic')>=0)return f;var i=f.indexOf(',');return i<0?f+',"NT Indic"':f.slice(0,i)+',"NT Indic"'+f.slice(i);}
+
 // Custom icon library
 var ICONS=[];
 
@@ -866,7 +860,7 @@ function cw(ch,sz,font,fw){
   var k=(font||D.font)+sz+ch+'_'+effectiveFw;
   if(_cw[k]!==undefined) return _cw[k];
   var fo=FONTS[font||D.font]||FONTS.bold;
-  _mc.font=fo.s+' '+effectiveFw+' '+sz+'px '+fo.f.split(',')[0];
+  _mc.font=fo.s+' '+effectiveFw+' '+sz+'px '+_stack(fo.f);
   return (_cw[k]=_mc.measureText(ch).width);
 }
 function tw(txt,sz,font){var s=0;for(var i=0;i<txt.length;i++)s+=cw(txt[i],sz,font);return s;}
@@ -1154,14 +1148,6 @@ function render(){
           var _wlpH=w.ltrs&&w.ltrs[c.ci];if(_wlpH&&_wlpH.kern)t2.setAttribute('letter-spacing',_wlpH.kern);
           gWin.appendChild(t2);
           g.appendChild(gWin);
-          if(isSel&&SEL.mode==='letter'&&SEL.li===c.ci){
-            var cl=document.createElementNS(ns,'line');
-            cl.setAttribute('x1',c.x-4);cl.setAttribute('y1',splitSVGY);
-            cl.setAttribute('x2',c.x+_lw2+4);cl.setAttribute('y2',splitSVGY);
-            cl.setAttribute('stroke','#c47a45');cl.setAttribute('stroke-width','1');
-            cl.setAttribute('stroke-dasharray','3,2');cl.setAttribute('pointer-events','none');
-            g.appendChild(cl);
-          }
         } else {
           // ── VERTICAL CUT: left / right ──
           var splitSVGX=c.x+_lw2*(wp.sy||0.5); // sy reused as cut position (0=left, 1=right)
@@ -1188,14 +1174,6 @@ function render(){
           var _wlpV=w.ltrs&&w.ltrs[c.ci];if(_wlpV&&_wlpV.kern)t2.setAttribute('letter-spacing',_wlpV.kern);
           gWinV.appendChild(t2);
           g.appendChild(gWinV);
-          if(isSel&&SEL.mode==='letter'&&SEL.li===c.ci){
-            var cl=document.createElementNS(ns,'line');
-            cl.setAttribute('x1',splitSVGX);cl.setAttribute('y1',c.y-c.lfs*0.95);
-            cl.setAttribute('x2',splitSVGX);cl.setAttribute('y2',c.y+c.lfs*0.2);
-            cl.setAttribute('stroke','#c47a45');cl.setAttribute('stroke-width','1');
-            cl.setAttribute('stroke-dasharray','3,2');cl.setAttribute('pointer-events','none');
-            g.appendChild(cl);
-          }
         }
       }
       var _wFill=w.fill||G.fill;var _wStroke=w.stroke||G.stroke;var _wSw=Math.max(2,w.sw!=null?w.sw:G.sw)*2;
@@ -3002,27 +2980,8 @@ function updTB(){
     var _ifd=document.getElementById('iconFillDot');if(_ifd)_ifd.style.background=_ish.iconFill||G.fill||'#7a7f78';
     var _isd=document.getElementById('iconStrokeDot');if(_isd)_isd.style.background=_ish.iconStroke||G.stroke||'#1a1a1a';
   }
-  var warpBtn=document.getElementById('tbWarp');
   if(lzBtn) lzBtn.style.display=isL?'block':'none';
   if(lzBtnB) lzBtnB.style.display=isL?'block':'none';
-  if(warpBtn) warpBtn.style.display=isL?'block':'none';
-  if(isL&&lp&&lp.warp){
-    var wp=lp.warp;
-    var wsyEl=document.getElementById('twarpsy'),wdyEl=document.getElementById('twarpdy'),wdxEl=document.getElementById('twarpdx'),wscyEl=document.getElementById('twarpscy');
-    if(wsyEl){wsyEl.value=wp.sy||0.5;document.getElementById('tvwsy').textContent=Math.round((wp.sy||0.5)*100)+'%';}
-    // Side buttons
-    var _side=wp.side||'top';
-    var bt2=document.getElementById('btnSideTop'),bb2=document.getElementById('btnSideBottom');
-    if(bt2){bt2.style.background=_side==='top'?'var(--ac)':'none';bt2.style.color=_side==='top'?'#111':'var(--mu)';}
-    if(bb2){bb2.style.background=_side==='bottom'?'var(--ac)':'none';bb2.style.color=_side==='bottom'?'#111':'var(--mu)';}
-    // X-range sliders
-    var wxf=document.getElementById('slWxf');if(wxf){wxf.value=wp.xFrom!=null?wp.xFrom:0;var _t1=document.getElementById('tvwxf');if(_t1)_t1.textContent=Math.round((wp.xFrom!=null?wp.xFrom:0)*100)+'%';}
-    var wxt=document.getElementById('slWxt');if(wxt){wxt.value=wp.xTo!=null?wp.xTo:1;var _t2=document.getElementById('tvwxt');if(_t2)_t2.textContent=Math.round((wp.xTo!=null?wp.xTo:1)*100)+'%';}
-    var wrt=document.getElementById('slWrot');if(wrt){wrt.value=wp.rot||0;var _t3=document.getElementById('tvwrot');if(_t3)_t3.textContent=(wp.rot||0)+'°';}
-    if(wdyEl){wdyEl.value=wp.dy||0;document.getElementById('tvwdy').textContent=(wp.dy||0).toFixed(1);}
-    if(wdxEl){wdxEl.value=wp.dx||0;document.getElementById('tvwdx').textContent=(wp.dx||0).toFixed(1);}
-    if(wscyEl){wscyEl.value=wp.scy||1;document.getElementById('tvwscy').textContent=Math.round((wp.scy||1)*100)+'%';}
-  }
   if(document.activeElement!==tw2)tw2.value=w.text; // don't reset while typing
   tw2.disabled=isL;tw2.style.opacity=isL?.4:1;
   var wf=document.getElementById('wFont');if(wf)wf.value=w.font||'';
@@ -3062,12 +3021,6 @@ function tAdj(p,v){
     var isL=SEL.mode==='letter',lp=isL&&w.ltrs[SEL.li];
     if(p==='k'){w.kern=v;document.getElementById('tvk').textContent=parseFloat(v).toFixed(1);}
     else if(p==='s'){if(isL&&lp){lp.sc=v;(SEL.lis||[]).forEach(function(i){if(w.ltrs[i])w.ltrs[i].sc=v;});}else w.sc=v;document.getElementById('tvs').textContent=parseFloat(v).toFixed(2);}
-    else if(p==='wsy'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0};lp.warp.sy=v;document.getElementById('tvwsy').textContent=Math.round(v*100)+'%';}}
-    else if(p==='wdy'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0};lp.warp.dy=v;document.getElementById('tvwdy').textContent=parseFloat(v).toFixed(1);}}
-    else if(p==='wdx'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0,scy:1};lp.warp.dx=v;document.getElementById('tvwdx').textContent=parseFloat(v).toFixed(1);}}
-    else if(p==='wscy'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0,sc:1,scx:1,scy:1};lp.warp.scy=v;document.getElementById('tvwscy').textContent=Math.round(v*100)+'%';}}
-    else if(p==='wsc'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0,sc:1,scx:1,scy:1};lp.warp.sc=v;lp.warp.scx=v;lp.warp.scy=v;document.getElementById('tvwsc').textContent=Math.round(v*100)+'%';document.getElementById('twarpscx').value=v;document.getElementById('tvwscx').textContent=Math.round(v*100)+'%';document.getElementById('twarpscy').value=v;document.getElementById('tvwscy').textContent=Math.round(v*100)+'%';}}
-    else if(p==='wscx'){if(isL&&lp){if(!lp.warp)lp.warp={sy:0.5,dx:0,dy:0,sc:1,scx:1,scy:1};lp.warp.scx=v;document.getElementById('tvwscx').textContent=Math.round(v*100)+'%';}}
     else if(p==='r'){w.rot=v;document.getElementById('tvr').textContent=Math.round(v)+'°';}
     render();
   }
@@ -3078,12 +3031,6 @@ function tRst(p){
   var isL=SEL.mode==='letter',lp=isL&&w.ltrs[SEL.li];
   if(p==='k'){w.kern=null;var dv=D.kn;document.getElementById('tkn').value=dv;document.getElementById('tvk').textContent=parseFloat(dv).toFixed(1);}
   else if(p==='s'){if(isL&&lp)lp.sc=1;else w.sc=1;document.getElementById('tsc').value=1;document.getElementById('tvs').textContent='1.00';}
-  else if(p==='wsy'){if(isL&&lp&&lp.warp){lp.warp.sy=0.5;document.getElementById('twarpsy').value=0.5;document.getElementById('tvwsy').textContent='50%';}}
-  else if(p==='wdy'){if(isL&&lp&&lp.warp){lp.warp.dy=0;document.getElementById('twarpdy').value=0;document.getElementById('tvwdy').textContent='0';}}
-  else if(p==='wdx'){if(isL&&lp&&lp.warp){lp.warp.dx=0;document.getElementById('twarpdx').value=0;document.getElementById('tvwdx').textContent='0';}}
-  else if(p==='wscy'){if(isL&&lp&&lp.warp){lp.warp.scy=1;document.getElementById('twarpscy').value=1;document.getElementById('tvwscy').textContent='100%';}}
-  else if(p==='wsc'){if(isL&&lp&&lp.warp){lp.warp.sc=1;lp.warp.scx=1;lp.warp.scy=1;document.getElementById('twarpsc').value=1;document.getElementById('tvwsc').textContent='100%';document.getElementById('twarpscx').value=1;document.getElementById('tvwscx').textContent='100%';document.getElementById('twarpscy').value=1;document.getElementById('tvwscy').textContent='100%';}}
-  else if(p==='wscx'){if(isL&&lp&&lp.warp){lp.warp.scx=1;document.getElementById('twarpscx').value=1;document.getElementById('tvwscx').textContent='100%';}}
   else if(p==='r'){w.rot=0;document.getElementById('trt').value=0;document.getElementById('tvr').textContent='0°';}
   render();autoSave();
 }
@@ -3220,7 +3167,7 @@ function getWordFont(w){
   // Weight priority: per-word fw > global G.fw > bold flag > font default
   var weight=w.fw?w.fw:(G.fw?G.fw:(bold?900:fo.w));
   var style=italic?'italic':fo.s;
-  return{f:fo.f,w:weight,s:style};
+  return{f:_stack(fo.f),w:weight,s:style};
 }
 function sSC(p,v){
   var k={f:'fill',s:'stroke',c:'canvas'}[p];G[k]=v;
@@ -3926,27 +3873,6 @@ function opIconStrokePicker(){
 }
 function opIconColorPicker(){opIconFillPicker();}
 function toggleIconRaw(){var sh=gs2(SEL.id);if(!sh||sh.type!=='icon')return;snap();sh.useRaw=!sh.useRaw;var b=document.getElementById('iconRawPill');if(b){b.style.background=sh.useRaw?'var(--ac)':'var(--fa)';b.style.color=sh.useRaw?'#111':'var(--mu)';}render();}
-function _getWarpLP(){
-  var w=gw(SEL.id);if(!w||SEL.mode!=='letter')return null;
-  var lp=w.ltrs[SEL.li];if(!lp||!lp.warp)return null;
-  return {w:w,lp:lp,wp:lp.warp};
-}
-function setWarpSide(side){
-  var g=_getWarpLP();if(!g)return;
-  snap();g.wp.side=side;
-  var bt=document.getElementById('btnSideTop'),bb=document.getElementById('btnSideBottom');
-  if(bt){bt.style.background=side==='top'?'var(--ac)':'none';bt.style.color=side==='top'?'#111':'var(--mu)';bt.style.border=side==='top'?'none':'1px solid var(--b)';}
-  if(bb){bb.style.background=side==='bottom'?'var(--ac)':'none';bb.style.color=side==='bottom'?'#111':'var(--mu)';bb.style.border=side==='bottom'?'none':'1px solid var(--b)';}
-  render();autoSave();
-}
-function setWarpX(prop,v){
-  var g=_getWarpLP();if(!g)return;
-  snap();g.wp[prop]=v;
-  if(prop==='xFrom'){var e=document.getElementById('tvwxf');if(e)e.textContent=Math.round(v*100)+'%';}
-  if(prop==='xTo'){var e2=document.getElementById('tvwxt');if(e2)e2.textContent=Math.round(v*100)+'%';}
-  if(prop==='rot'){var e3=document.getElementById('tvwrot');if(e3)e3.textContent=v+'°';}
-  render();autoSave();
-}
 function setWordSw(v){
   var w=gw(SEL.id);if(!w)return;
   snap();w.sw=v;
@@ -4887,8 +4813,8 @@ async function _face(url){
   })().catch(function(e){delete _faces[url];throw e;});
   return _faces[url];
 }
-async function _outline(w,ch,fs){
-  var src=_fontUrl(w),f=getWordFont(w);
+async function _outline(w,ch,fs,file){
+  var src=file?{u:file,it:false}:_fontUrl(w),f=getWordFont(w);
   if(!src)throw new Error('This font has no file to read points from.');
   var o;try{o=await _face(src.u);}catch(e){throw new Error('The font file could not be read ('+e.message+').');}
   var hb=o.hb,font=new hb.Font(o.face),ax=o.face.getAxisInfos(),v=[],lim=function(t,x){return Math.max(ax[t].min,Math.min(ax[t].max,x));};
@@ -4898,8 +4824,12 @@ async function _outline(w,ch,fs){
   if(v.length)font.setVariations(v);
   var b=new hb.Buffer();b.addText(ch);b.guessSegmentProperties();hb.shape(font,b);
   var g=b.getGlyphInfos(),ps=b.getGlyphPositions(),up=o.face.upem,ox=0,oy=0,out=[];
+  if(g.some(function(gi){return !gi.codepoint;})){
+    var sc=!file&&_SCRIPTS.find(function(x){return x[0].test(ch);});
+    if(sc)return _outline(w,ch,fs,'fonts/'+sc[1]+'.ttf');
+    throw new Error('This font has no letter “'+ch+'”.');
+  }
   g.forEach(function(gi,i){
-    if(!gi.codepoint)throw new Error('This font has no letter “'+ch+'”.');
     var p=ps[i],X=function(x){return (ox+(p.xOffset||0)+x)/up;},Y=function(y){return -(oy+(p.yOffset||0)+y)/up;},cur=null,last;
     font.glyphToJson(gi.codepoint).forEach(function(c){
       var a=c.values,x,y;
@@ -4945,7 +4875,6 @@ async function peEnter(){
   var w=gw(SEL.id),li=SEL.li;if(!w||SEL.type!=='word')return;
   if(SEL.mode!=='letter'){if(splitGraphemes(w.text).length>1){showToast('Double-click a letter first');return;}li=0;}
   var l=w.ltrs[li];if(!l)return;
-  if(l.warp){showToast('This letter has a Warp cut. Remove the cut first, then edit its points.','#c47a45');return;}
   if(peEnter._on)return;peEnter._on=true;
   try{
     var was=l.path?JSON.stringify(l.path):null;
@@ -4956,7 +4885,9 @@ async function peEnter(){
       if(gw(w.id)!==w||w.ltrs[li]!==l||splitGraphemes(w.text)[li]!==ch||_pathKey(w)!==key)return;
       l.path=p;
     }
-    PE={on:true,wid:w.id,li:li,sel:[],was:was,first:JSON.stringify(l.path.c),view:[VZ,VPX,VPY]};
+    // An old cut gives way to the points; leaving without a change puts it back
+    var old=l.warp;delete l.warp;if(old)showToast('The old cut is off. Shape the letter with its points.','#2d7d46');
+    PE={on:true,wid:w.id,li:li,sel:[],was:was,cut:old||null,first:JSON.stringify(l.path.c),view:[VZ,VPX,VPY]};
     SEL={id:null,type:'word',mode:'word',li:0,all:false,group:[],lis:[]};
     computeBasePos();
     var b=_letterBox(w,li),z=Math.max(VZ,Math.min(8,.6*SVG_H/Math.max(b.b-b.t,1),.6*SVG_W/Math.max(b.r-b.l,1)));
@@ -4970,7 +4901,7 @@ function peExit(quiet){
   if(!PE.on)return;
   var o=_peLetter(),wid=PE.wid,li=PE.li;
   // Nothing was changed: it stays an ordinary letter
-  if(o&&JSON.stringify(o.p.c)===PE.first){if(PE.was)o.l.path=JSON.parse(PE.was);else delete o.l.path;}
+  if(o&&JSON.stringify(o.p.c)===PE.first){if(PE.was)o.l.path=JSON.parse(PE.was);else delete o.l.path;if(PE.cut)o.l.warp=PE.cut;}
   PE.on=false;VZ=PE.view[0];VPX=PE.view[1];VPY=PE.view[2];applyViewZoom();hideGuides();
   document.getElementById('peBar').style.display='none';document.getElementById('rubber').style.display='none';
   if(!quiet&&o){SEL={id:wid,type:'word',mode:'letter',li:li,all:false,group:[],lis:[li]};render();}
@@ -5124,72 +5055,6 @@ function translateBpts(bpts,dx,dy){
     if(pt.h2x!==undefined){o.h2x=pt.h2x+dx;o.h2y=pt.h2y+dy;}
     return o;
   });
-}
-
-function setWarpAxis(axis){
-  var wid=SEL.id,li=SEL.li,w=gw(wid);
-  if(!w||!w.ltrs[li])return;
-  var lp=w.ltrs[li];if(!lp.warp)return;
-  if((lp.warp.axis||'h')!==axis)snap();
-  lp.warp.axis=axis;
-  var isH=axis==='h';
-  // Update axis buttons
-  var bH=document.getElementById('warpAxisH'),bV=document.getElementById('warpAxisV');
-  if(bH){bH.style.background=isH?'var(--ac)':'none';bH.style.color=isH?'#111':'var(--mu)';bH.style.borderColor=isH?'var(--ac)':'var(--b)';}
-  if(bV){bV.style.background=isH?'none':'var(--ac)';bV.style.color=isH?'var(--mu)':'#111';bV.style.borderColor=isH?'var(--b)':'var(--ac)';}
-  // Update cut line label
-  var lbl=document.getElementById('lblCutLine');
-  if(lbl)lbl.textContent=isH?'Cut line':'Cut line';
-  // Update dy/dx labels
-  var lDy=document.querySelector('#trWarpDy .trl'),lDx=document.querySelector('#trWarpDx .trl');
-  if(lDy)lDy.textContent=isH?'Right ↕':'Right ↕';
-  if(lDx)lDx.textContent=isH?'Right ↔':'Right ↔';
-  render();
-}
-
-function setWarpScaleMode(mode){
-  var wid=SEL.id,li=SEL.li,w=gw(wid);
-  if(!w||!w.ltrs[li])return;
-  var lp=w.ltrs[li];if(!lp.warp)return;
-  if((lp.warp.scaleMode||'uniform')!==mode)snap();
-  lp.warp.scaleMode=mode;
-  var isU=mode==='uniform';
-  document.getElementById('trWarpSc').style.display=isU?'flex':'none';
-  document.getElementById('trWarpScx').style.display=isU?'none':'flex';
-  document.getElementById('trWarpScy').style.display='flex'; // always show height
-  document.getElementById('warpModeU').style.background=isU?'var(--ac)':'none';
-  document.getElementById('warpModeU').style.color=isU?'#111':'var(--mu)';
-  document.getElementById('warpModeU').style.borderColor=isU?'var(--ac)':'var(--b)';
-  document.getElementById('warpModeFr').style.background=isU?'none':'var(--ac)';
-  document.getElementById('warpModeFr').style.color=isU?'var(--mu)':'#111';
-  document.getElementById('warpModeFr').style.borderColor=isU?'var(--b)':'var(--ac)';
-  render();
-}
-function toggleWarp(){
-  // Get current selected letter
-  var wid=SEL.id,li=SEL.li;
-  var w=gw(wid);if(!w)return;
-  if(!w.ltrs[li])w.ltrs[li]={sc:1,dx:0,dy:0};
-  var lp=w.ltrs[li];
-  var rows=['trWarpAxis','trWarpSide','trWarpXf','trWarpXt','trWarpRot','trWarpSy','trWarpDy','trWarpDx','trWarpScaleMode','trWarpSc','trWarpScy'];
-  var open=document.getElementById(rows[0]).style.display!=='none';
-  rows.forEach(function(id){document.getElementById(id).style.display=open?'none':'flex';});
-  var btn=document.getElementById('tbWarp');
-  if(btn){btn.style.background=open?'':'var(--ac)';btn.style.color=open?'var(--ac)':'#111';}
-  if(!open){
-    // Init warp if not set
-    if(!lp.warp){snap();lp.warp={sy:0.5,dx:0,dy:0,sc:1,scx:1,scy:1,scaleMode:'uniform',axis:'h'};}
-    // Sync sliders
-    document.getElementById('twarpsy').value=lp.warp.sy;document.getElementById('tvwsy').textContent=Math.round(lp.warp.sy*100)+'%';
-    document.getElementById('twarpdy').value=lp.warp.dy;document.getElementById('tvwdy').textContent=(lp.warp.dy).toFixed(1);
-    document.getElementById('twarpdx').value=lp.warp.dx;document.getElementById('tvwdx').textContent=(lp.warp.dx).toFixed(1);
-    document.getElementById('twarpscy').value=lp.warp.scy||1;document.getElementById('tvwscy').textContent=Math.round((lp.warp.scy||1)*100)+'%';
-    document.getElementById('twarpsc').value=lp.warp.sc||1;document.getElementById('tvwsc').textContent=Math.round((lp.warp.sc||1)*100)+'%';
-    document.getElementById('twarpscx').value=lp.warp.scx||1;document.getElementById('tvwscx').textContent=Math.round((lp.warp.scx||1)*100)+'%';
-    setWarpScaleMode(lp.warp.scaleMode||'uniform');
-    setWarpAxis(lp.warp.axis||'h');
-  }
-  render();
 }
 
 function toggleSqueeze(){
