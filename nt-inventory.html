@@ -5261,6 +5261,9 @@ function _normSearch(s) {
   return (s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+// Every typed word somewhere in the title, in any order
+const _hasWords = (nt, q) => q.split(' ').every(w => nt.includes(w));
+
 function renderDispatchTypePills() {
   document.getElementById('dispatchTypeRow').innerHTML = DISPATCH_TYPES.map(t =>
     `<button onclick="_dispatchType='${t.value}';renderDispatchTypePills()"
@@ -5295,7 +5298,7 @@ function isHiddenProduct(p) { return !!(p.status && p.status !== 'active' && !p.
 let _readyDesigns = [], _readyLoading = null;
 function readyTitle(i) {
   const n = [i.name, i.variant].filter(Boolean).join(' · ');
-  if (/desk word/i.test(n)) return `${n} (metal)`;
+  if (/desk word/i.test(n)) return n.replace(/desk word/i, 'metal desk word');
   return /^SS-/.test(i.sku) && !/tote/i.test(n) ? `Sabr Shukr ${n.charAt(0).toLowerCase()}${n.slice(1)}` : n;
 }
 function loadReadyDesigns() {
@@ -5392,9 +5395,11 @@ function dSearch(i, inp) {
   for (const p of src) {
     if (!p.title) continue;
     const nt = _normSearch(p.title);
-    if (nt.includes(q) && !seen.has(nt)) { seen.add(nt); matches.push(p); }
-    if (matches.length >= 25) break;
+    if (_hasWords(nt, q) && !seen.has(nt)) { seen.add(nt); matches.push(p); }
   }
+  // the words exactly as typed come first
+  matches.sort((a, b) => _normSearch(b.title).includes(q) - _normSearch(a.title).includes(q));
+  matches.length = Math.min(matches.length, 25);
   if (!matches.length) { dd.style.display = 'none'; return; }
   dd.innerHTML = matches.map(p => {
     const pending = emgPendingCount(p.handle);
@@ -5883,7 +5888,7 @@ function dlSwapSearch(raw) {
   for (const p of dispatchDesignSource()) {
     if (!p.title) continue;
     const nt = _normSearch(p.title);
-    if (nt.includes(q) && !seen.has(nt)) { seen.add(nt); matches.push(p); }
+    if (_hasWords(nt, q) && !seen.has(nt)) { seen.add(nt); matches.push(p); }
     if (matches.length >= 25) break;
   }
   if (!matches.length) { list.innerHTML = '<div style="padding:10px;font-size:.8rem;color:var(--muted)">No design found</div>'; list.style.display = ''; return; }
