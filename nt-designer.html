@@ -126,6 +126,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .mac{display:flex;gap:7px;}
 .mab{flex:1;height:32px;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;}
 .embed .noembed{display:none!important}
+.embon{display:none}.embed .embon{display:inline-block}
 </style>
 </head>
 <body>
@@ -164,6 +165,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
   <button class="ub" id="uB" onclick="undo()" disabled>↩</button>
   <button class="ub" id="rB" onclick="redo()" disabled>↪</button>
   <button class="btn noembed" onclick="newProject()" style="background:var(--ac);color:#111;font-weight:700;">+ New Project</button>
+  <button class="btn embon" onclick="newProject('own')" style="background:var(--ac);color:#111;">+ New design</button>
   <button class="btn bg" onclick="opModal()">+ Text</button>
   <button class="btn bg" id="selAllBtn" onclick="toggleSelAll()" title="Select all words (Ctrl+A)">⊞ All</button>
   <button class="btn bg" onclick="addShape('rect')">▭</button>
@@ -344,6 +346,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 
   </div>
   <!-- Order details bar -->
+  <div id="ownBar" style="display:none;width:100%;box-sizing:border-box;background:#14130f;border-top:2px solid #2a2920;padding:10px 16px;flex-shrink:0;align-items:center;gap:14px;flex-wrap:wrap;">
+    <div id="ownTxt" style="flex:1;min-width:180px;font-size:13px;color:#ccc;line-height:1.5;"></div>
+    <button id="ownBtn" onclick="opStock()" style="background:#2d7d46;border:none;border-radius:8px;color:#fff;font-size:13px;font-weight:700;padding:10px 16px;cursor:pointer;"></button>
+  </div>
   <div id="orderInfoBar" style="display:none;width:100%;box-sizing:border-box;background:#14130f;border-top:2px solid #2a2920;padding:10px 16px 12px;flex-shrink:0;">
     <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
       <!-- Left: order identity -->
@@ -615,7 +621,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
     </div>
     <div class="ss">
       <div class="sl">Custom fonts</div>
-      <button class="sbtn" style="width:100%;margin-bottom:5px;" onclick="document.getElementById('fontFile').click()">📁 Browse font file (.ttf .woff .woff2)</button>
+      <button class="sbtn" style="width:100%;margin-bottom:5px;" onclick="document.getElementById('fontFile').click()">📁 Add a font file (TTF, OTF or WOFF2)</button>
       <input type="file" id="fontFile" accept=".ttf,.woff,.woff2,.otf" multiple style="display:none" onchange="handleFontFile(this)">
       <div style="font-size:9px;color:var(--mu);margin:5px 0 3px;">Or Google Fonts URL</div>
       <div style="display:flex;gap:5px;">
@@ -2421,8 +2427,8 @@ function buildSidebar(){
   var hdr=document.createElement('div');
   hdr.style.cssText='padding:10px 8px 6px;border-bottom:1px solid #1f1f1a;flex-shrink:0;';
   hdr.innerHTML='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
-    +'<button id="sbMainTabOrders" class="noembed" onclick="setSbMainTab(\'orders\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:var(--ac);color:#111;">📦 Orders <span id="ordersNewCount" style="color:#111;"></span></button>'
-    +'<button id="sbMainTabOwn" class="noembed" onclick="setSbMainTab(\'own\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:#1f1f1a;color:#888;">✏ Own Designs</button>'
+    +'<button id="sbMainTabOrders" onclick="setSbMainTab(\'orders\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:var(--ac);color:#111;">📦 Orders <span id="ordersNewCount" style="color:#111;"></span></button>'
+    +'<button id="sbMainTabOwn" onclick="setSbMainTab(\'own\')" style="font-size:11px;font-weight:700;padding:4px 10px;border:none;border-radius:5px;cursor:pointer;background:#1f1f1a;color:#888;">✏ Own Designs</button>'
     +'<button onclick="fetchOrders()" style="margin-left:auto;background:none;border:1px solid #444;border-radius:5px;color:#aaa;font-size:10px;padding:3px 7px;cursor:pointer;">↺</button>'
     +'</div>'
     +'<input id="orderSearch" type="text" placeholder="Search…" oninput="filterOrders(this.value)"'
@@ -2467,7 +2473,7 @@ function setSbMainTab(tab){
   if(db){db.style.background=tab==='own'?'var(--ac)':'#1f1f1a';db.style.color=tab==='own'?'#111':'#888';}
   var statusRow=document.getElementById('orderStatusTabs');
   var searchRow=document.getElementById('orderSearchRow');
-  if(statusRow)statusRow.style.display=tab==='orders'?'':'none';
+  if(statusRow)statusRow.style.display=tab==='orders'?'grid':'none';
   if(searchRow)searchRow.style.display=tab==='orders'?'':'none';
   var list=document.getElementById('ordersList');if(list)list.innerHTML='';
   if(tab==='orders')renderSidebarOrders();
@@ -2476,10 +2482,11 @@ function setSbMainTab(tab){
 
 function renderOwnDesignsList(){
   var list=document.getElementById('ordersList');if(!list)return;
-  var projs=PROJECTS.filter(function(p){return !p.deleted&&p.type==='own';})
+  var q=((document.getElementById('orderSearch')||{}).value||'').toLowerCase();
+  var projs=PROJECTS.filter(function(p){return !p.deleted&&p.type==='own'&&(!q||(p.name+' '+((p.stock||{}).title||'')).toLowerCase().indexOf(q)>=0);})
     .sort(function(a,b){return b.lastModified-a.lastModified;});
-  if(!projs.length){list.innerHTML='<div style="color:#666;font-size:11px;text-align:center;padding:20px;">No own designs yet.<br><button onclick="newProject(\'own\')" style="margin-top:8px;background:var(--ac);border:none;border-radius:5px;color:#111;font-size:11px;font-weight:700;padding:5px 12px;cursor:pointer;">+ New Own Design</button></div>';return;}
-  list.innerHTML='';
+  list.innerHTML='<button onclick="newProject(\'own\')" style="width:100%;margin-bottom:8px;background:var(--ac);border:none;border-radius:8px;color:#111;font-size:12px;font-weight:700;padding:10px;cursor:pointer;">+ New design</button>'
+    +(projs.length?'':'<div style="color:#888;font-size:11px;text-align:center;padding:20px;">'+(q?'Nothing found':'No designs yet')+'</div>');
   projs.forEach(function(p){
     var card=document.createElement('div');
     card.style.cssText='background:#1a1916;border:1px solid #1f1f1a;border-radius:8px;padding:8px;margin-bottom:6px;cursor:pointer;display:flex;gap:8px;align-items:center;';
@@ -2493,8 +2500,8 @@ function renderOwnDesignsList(){
       card.appendChild(img);
     }
     var info=document.createElement('div');info.style.cssText='flex:1;min-width:0;';
-    info.innerHTML='<div style="font-size:11px;font-weight:700;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+p.name+'</div>'
-      +'<div style="font-size:9px;color:#555;">'+new Date(p.lastModified).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+'</div>';
+    info.innerHTML='<div style="font-size:11px;font-weight:700;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+_esc(p.stock?p.stock.title:p.name)+'</div>'
+      +'<div style="font-size:10px;color:'+(p.stock?'#5fbf7a':'#888')+';">'+(p.stock?'✓ In inventory · '+p.stock.size+'"':'Not in inventory yet')+'</div>';
     card.appendChild(info);
     var active=p.id===ACTIVE_PID;
     if(active)card.style.borderColor='var(--ac)';
@@ -2504,7 +2511,7 @@ function renderOwnDesignsList(){
     delBtn.textContent='✕';
     delBtn.title='Delete project';
     delBtn.style.cssText='flex-shrink:0;background:rgba(200,60,60,.85);border:none;border-radius:50%;width:20px;height:20px;font-size:10px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;';
-    delBtn.onclick=function(e){e.stopPropagation();if(confirm('Delete "'+p.name+'"?'))deleteProject(p.id);};
+    delBtn.onclick=function(e){e.stopPropagation();if(confirm('Delete "'+p.name+'"?'+(p.stock?' It stays in Inventory and Production prints.':'')))deleteProject(p.id);};
     card.appendChild(delBtn);
     list.appendChild(card);
   });
@@ -2662,6 +2669,8 @@ function _openFirst(){
 function filterOrders(q){renderSidebarOrders();}
 
 function renderSidebarOrders(){
+  // The minute-by-minute refresh must not put the orders over the own designs
+  if(_sbMainTab==='own'){_updTabCounts();renderOwnDesignsList();return;}
   // Filter by current tab status
   var tab=_orderStatusTab;
   var filtered;
@@ -2756,6 +2765,7 @@ function updateOrderInfoBar(){
   var bar=document.getElementById('orderInfoBar');
   if(!bar)return;
   var p=PROJECTS.find(function(pr){return pr.id===ACTIVE_PID;});
+  _ownBar(p);
   if(!p||!p.orderRef){bar.style.display='none';setTimeout(function(){fitSVG();render();},50);return;}
   var r=p.orderRef;
   var el;
@@ -3224,21 +3234,7 @@ function ldG(){
     var cf=localStorage.getItem('nt_fonts');
     if(cf){
       JSON.parse(cf).forEach(function(f){
-        if(!FONTS[f.key]){
-          if(f.dataUrl){
-            var style=document.createElement('style');
-            style.textContent='@font-face{font-family:"'+f.name+'";src:url("'+f.dataUrl+'");}';
-            document.head.appendChild(style);
-          } else if(f.url){
-            var link=document.createElement('link');link.rel='stylesheet';link.href=f.url;document.head.appendChild(link);
-          }
-          FONTS[f.key]={f:'"'+f.name+'",serif',w:400,s:'normal'};
-          _customFonts.push(f);
-          ['gFont','mFont','wFont'].forEach(function(id){
-            var sel=document.getElementById(id);
-            if(sel){var opt=document.createElement('option');opt.value=f.key;opt.textContent=f.name;sel.appendChild(opt);}
-          });
-        }
+        _registerFont(f);
       });
     }
   }catch(e){}
@@ -3573,68 +3569,67 @@ function _openFontDB(cb){
   req.onsuccess=function(e){_fontDB=e.target.result;cb(_fontDB);};
   req.onerror=function(){cb(null);};
 }
+// This computer's copy, so the list is there before the cloud answers
 function _saveCustomFonts(){
-  // Primary: IndexedDB (no quota limits)
   _openFontDB(function(db){
     if(!db)return;
-    var tx=db.transaction('fonts','readwrite');
-    var store=tx.objectStore('fonts');
+    var store=db.transaction('fonts','readwrite').objectStore('fonts');
+    store.clear();
     _customFonts.forEach(function(f){if(f&&f.key)store.put(f);});
   });
-  // Cloud sync if Supabase configured
-  var c=_sbCreds();
-  if(!c.url||c.url.indexOf('YOUR_PROJECT')>=0)return;
-  fetch(c.url+'/rest/v1/nukkad_designs',{
-    method:'POST',
-    headers:Object.assign(_sbHeaders(c.key),{'Prefer':'resolution=merge-duplicates'}),
-    body:JSON.stringify({user_id:c.user+'_fonts',data:JSON.stringify(_customFonts)})
-  }).then(function(r){
-    if(r.ok)showToast('✓ Font saved & synced','#2d7d46');
-  }).catch(function(){}); // silent — IndexedDB already has it
 }
-
+// One row per font: a shared list let one computer overwrite the fonts another had just added.
+// A deleted font leaves a marker, or the next computer would bring it back from its own copy.
+async function _putFontRow(key,obj){
+  var c=_sbCreds();
+  var r=await fetch(c.url+'/rest/v1/nukkad_designs',{method:'POST',headers:Object.assign(_sbHeaders(c.key),{'Prefer':'resolution=merge-duplicates,return=minimal'}),
+    body:JSON.stringify({user_id:c.user+'_uf_'+key,data:JSON.stringify(obj),updated_at:new Date().toISOString()})});
+  if(!r.ok)throw new Error('the cloud did not save it');
+}
 async function _loadCloudFonts(){
   var c=_sbCreds();
-  if(!c.url||c.url.indexOf('YOUR_PROJECT')>=0)return;
-  console.log('[fonts] Loading custom fonts from cloud...');
   try{
-    var res=await fetch(c.url+'/rest/v1/nukkad_designs?user_id=eq.'+encodeURIComponent(c.user+'_fonts')+'&select=data',{headers:_sbHeaders(c.key)});
-    if(!res.ok)return;
-    var rows=await res.json();if(!rows.length)return;
-    var cloudFonts=JSON.parse(rows[0].data)||[];
-    var added=0;
-    cloudFonts.forEach(function(fontObj){
-      if(!fontObj||!fontObj.key||FONTS[fontObj.key])return;
-      if(fontObj.dataUrl){
-        var style=document.createElement('style');
-        style.textContent='@font-face{font-family:"'+fontObj.name+'";src:url("'+fontObj.dataUrl+'");}';
-        document.head.appendChild(style);
-      } else if(fontObj.url){
-        var link=document.createElement('link');link.rel='stylesheet';link.href=fontObj.url;document.head.appendChild(link);
-      }
-      FONTS[fontObj.key]={f:'"'+fontObj.name+'",serif',w:400,s:'normal'};
-      _customFonts.push(fontObj);
-      _fpFonts.unshift({k:fontObj.key,n:fontObj.name});
-      added++;
-    });
-    if(added)fpInitAll();
+    var q=function(f){return fetch(c.url+'/rest/v1/nukkad_designs?user_id='+f+'&select=user_id,data',{headers:_sbHeaders(c.key)}).then(function(r){if(!r.ok)throw 0;return r.json();});};
+    var got=await Promise.all([q('like.'+encodeURIComponent(c.user+'_uf_%')),q('eq.'+encodeURIComponent(c.user+'_fonts'))]),gone={},list=[];
+    got[0].forEach(function(x){var f=JSON.parse(x.data);if(f.deleted)gone[f.key]=1;else list.push(f);});
+    (got[1].length?JSON.parse(got[1][0].data)||[]:[]).forEach(function(f){if(f&&!gone[f.key])list.push(f);});
+    Object.keys(gone).forEach(_dropFont);
+    list.forEach(_registerFont);
+    _saveCustomFonts();fpInitAll();renderPinnedFontsList();renderFontList();
   }catch(e){}
 }
-
-function _registerFont(fontObj){
-  if(!fontObj||!fontObj.key||FONTS[fontObj.key])return false;
-  if(fontObj.dataUrl){
+var _fontSel=['gFont','mFont','wFont'];
+function _registerFont(f){
+  if(!f||!f.key||FONTS[f.key])return false;
+  // A family name of its own: two files called Andalusia would otherwise hide each other
+  var fam=f.url&&!f.file?f.name:'ntf_'+f.key;
+  if(f.dataUrl||f.file){
     var style=document.createElement('style');
-    style.textContent='@font-face{font-family:"'+fontObj.name+'";src:url("'+fontObj.dataUrl+'");}';
+    style.textContent='@font-face{font-family:"'+fam+'";src:url("'+(f.dataUrl||f.url)+'");font-display:swap;}';
     document.head.appendChild(style);
-  } else if(fontObj.url){
-    var link=document.createElement('link');link.rel='stylesheet';link.href=fontObj.url;
-    document.head.appendChild(link);
+  }else if(f.url){
+    var link=document.createElement('link');link.rel='stylesheet';link.href=f.url;document.head.appendChild(link);
   }
-  FONTS[fontObj.key]={f:'"'+fontObj.name+'",serif',w:400,s:'normal'};
-  if(!_customFonts.find(function(f){return f.key===fontObj.key;}))_customFonts.push(fontObj);
-  _fpFonts.unshift({k:fontObj.key,n:fontObj.name});
+  FONTS[f.key]={f:'"'+fam+'",serif',w:400,s:'normal'};
+  // The same file uploaded twice is listed once; designs made with the other copy still open with it
+  var twin=_customFonts.some(function(x){return x.name===f.name&&(x.dataUrl||x.url)===(f.dataUrl||f.url);});
+  _customFonts.push(f);
+  if(!twin)_fpFonts.unshift({k:f.key,n:f.name,own:true});
+  // The pickers pass their choice through these lists. A font missing here came back as "no font" and showed as Fraunces
+  _fontSel.forEach(function(id){
+    var sel=document.getElementById(id);if(!sel)return;
+    var o=document.createElement('option');o.value=f.key;o.textContent=f.name;sel.appendChild(o);
+    if(id!=='wFont'&&D.font===f.key){sel.value=f.key;fpSetValue(id,f.key);}
+  });
+  if(D.font===f.key||(D.words||[]).some(function(w){return w.font===f.key;})){_cw={};render();}
   return true;
+}
+function _dropFont(key){
+  _customFonts=_customFonts.filter(function(f){return f.key!==key;});
+  delete FONTS[key];
+  _fpFonts=_fpFonts.filter(function(f){return f.k!==key;});
+  if(G.pinnedFonts)G.pinnedFonts=G.pinnedFonts.filter(function(k){return k!==key;});
+  _fontSel.forEach(function(id){var o=document.querySelector('#'+id+' option[value="'+key+'"]');if(o)o.remove();});
 }
 
 function _loadCustomFonts(){
@@ -3663,62 +3658,36 @@ function _loadFontsFromLocalStorage(){
   if(added)setTimeout(function(){fpInitAll();renderPinnedFontsList();},100);
 }
 
-function handleFontFile(input){
-  // handle multiple font files
-  var files2=Array.from(input.files||[]);
-  if(files2.length>1){
-    files2.forEach(function(f){handleFontFile({files:[f]});});
-    input.value='';return;
+var _fontFor=null; // the picker the upload was started from; the new font is put on it
+function addOwnFont(pid){_fontFor=pid||null;document.getElementById('fontFile').click();}
+async function handleFontFile(input){
+  var files=Array.from(input.files||[]),pid=_fontFor,last=null;_fontFor=null;input.value='';
+  for(var i=0;i<files.length;i++){
+    var file=files[i],name=file.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').replace(/["\\<>]/g,'').trim()||'My font';
+    showToast('Adding '+name+'…','#c47a45');
+    try{
+      var buf=await file.arrayBuffer();
+      try{await new FontFace('ntcheck',buf.slice(0)).load();}catch(e){throw new Error('this is not a working font file. Use a TTF, OTF or WOFF2 file.');}
+      var c=_sbCreds(),key='custom_'+Date.now()+i,ext=(/\.(ttf|otf|woff2?)$/i.exec(file.name)||[0,'ttf'])[1].toLowerCase(),path='fonts/'+key+'.'+ext;
+      var up=await fetch(c.url+'/storage/v1/object/order-photos/'+path,{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'font/'+ext},body:buf});
+      if(!up.ok)throw new Error('it did not upload. Try again.');
+      var f={key:key,name:name,url:c.url+'/storage/v1/object/public/order-photos/'+path,file:true};
+      await _putFontRow(key,f);
+      _registerFont(f);last=f;
+      showToast('✓ '+name+' added. It is in the font list on every computer.','#2d7d46');
+    }catch(e){showToast('⚠ '+name+': '+(e.message==='Failed to fetch'?'no internet. Try again.':e.message),'#c44');}
   }
-  var file=input.files[0];if(!file)return;
-  var name=file.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' ');
-  var key='custom_'+Date.now();
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var dataUrl=e.target.result;
-    // Create @font-face with data URL
-    var style=document.createElement('style');
-    style.textContent='@font-face{font-family:"'+name+'";src:url("'+dataUrl+'");}';
-    document.head.appendChild(style);
-    FONTS[key]={f:'"'+name+'",serif',w:400,s:'normal'};
-    var fontObj={key:key,name:name,dataUrl:dataUrl,url:null};
-    _customFonts.push(fontObj);
-    // Register in custom font picker (the searchable one used across the site)
-    _fpFonts.unshift({k:key,n:name});
-    if(!G.pinnedFonts)G.pinnedFonts=[];
-    if(G.pinnedFonts.indexOf(key)<0)G.pinnedFonts.push(key);
-    // Legacy selects
-    ['gFont','mFont','wFont'].forEach(function(id){
-      var sel=document.getElementById(id);
-      if(sel){var opt=document.createElement('option');opt.value=key;opt.textContent=name;sel.appendChild(opt);}
-    });
-    // PERSIST to localStorage so fonts survive refresh
-    _saveCustomFonts();
-    svG();renderFontList();fpInitAll();renderPinnedFontsList();
-    showToast('Font "'+name+'" loaded & saved','#2d7d46');
-  };
-  reader.readAsDataURL(file);
-  input.value='';
+  if(!last)return;
+  _saveCustomFonts();renderFontList();fpInitAll();renderPinnedFontsList();
+  if(pid)fpSelect(pid,last.key,last.name);
 }
-function addCustomFont(){
-  var url=document.getElementById('fontUrlIn').value.trim();if(!url)return;
-  var link=document.createElement('link');link.rel='stylesheet';link.href=url;document.head.appendChild(link);
-  // Extract font name from URL
-  var m=url.match(/family=([^&:]+)/);
-  var name=m?decodeURIComponent(m[1].replace(/\+/g,' ')):'Custom';
-  var key='custom_'+_customFonts.length;
-  FONTS[key]={f:name+',serif',w:400,s:'normal'};
-  _customFonts.push({key:key,name:name,url:url});
-  _fpFonts.unshift({k:key,n:name});
-  if(!G.pinnedFonts)G.pinnedFonts=[];
-  if(G.pinnedFonts.indexOf(key)<0)G.pinnedFonts.push(key);
-  _saveCustomFonts();fpInitAll();renderPinnedFontsList();
-  // Add to font selects
-  [document.getElementById('gFont'),document.getElementById('mFont')].forEach(function(sel){
-    var opt=document.createElement('option');opt.value=key;opt.textContent=name;sel.appendChild(opt);
-  });
-  document.getElementById('fontUrlIn').value='';
-  renderFontList();
+async function addCustomFont(){
+  var inp=document.getElementById('fontUrlIn'),url=inp.value.trim();if(!/^https:\/\//.test(url)){showToast('Paste a link that starts with https://','#c44');return;}
+  var m=url.match(/family=([^&:]+)/),name=m?decodeURIComponent(m[1].replace(/\+/g,' ')).replace(/["\\<>]/g,''):'Custom';
+  var f={key:'custom_'+Date.now(),name:name,url:url};
+  try{await _putFontRow(f.key,f);}catch(e){showToast('⚠ '+name+' was not saved. Try again.','#c44');return;}
+  _registerFont(f);_saveCustomFonts();svG();fpInitAll();renderPinnedFontsList();renderFontList();
+  inp.value='';showToast('✓ '+name+' added','#2d7d46');
 }
 function renderFontList(){
   var list=document.getElementById('fontList');if(!list)return;list.innerHTML='';
@@ -3728,7 +3697,7 @@ function renderFontList(){
   _customFonts.forEach(function(f,i){
     var d=document.createElement('div');d.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 8px;background:#1e1c18;border-radius:6px;border:1px solid #2d2a25;';
     var nm=document.createElement('span');nm.style.cssText='flex:1;font-size:13px;color:#ede8e0;';
-    nm.style.fontFamily='"'+f.name+'",serif';nm.textContent=f.name;
+    nm.style.fontFamily=(FONTS[f.key]||{}).f||'serif';nm.textContent=f.name;
     var del=document.createElement('button');
     del.textContent='Delete';
     del.style.cssText='background:none;border:1px solid #c44;color:#c44;border-radius:4px;font-size:10px;padding:2px 7px;cursor:pointer;';
@@ -3737,18 +3706,12 @@ function renderFontList(){
     list.appendChild(d);
   });
 }
-function removeFont(i){
+async function removeFont(i){
   var f=_customFonts[i];if(!f)return;
-  // Remove from all data structures
-  _customFonts.splice(i,1);
-  delete FONTS[f.key];
-  var fi=_fpFonts.findIndex(function(x){return x.k===f.key;});
-  if(fi>=0)_fpFonts.splice(fi,1);
-  if(G.pinnedFonts){var pi=G.pinnedFonts.indexOf(f.key);if(pi>=0)G.pinnedFonts.splice(pi,1);}
-  // If current design uses this font, fall back to default
-  if(D.font===f.key){D.font='bold';}
-  // Save everywhere
-  _saveCustomFonts();svG();renderFontList();fpInitAll();renderPinnedFontsList();render();
+  try{await _putFontRow(f.key,{key:f.key,name:f.name,deleted:true});}catch(e){showToast('⚠ Not deleted. Try again.','#c44');return;}
+  _dropFont(f.key);
+  if(D.font===f.key)D.font='bold';
+  _saveCustomFonts();svG();renderFontList();fpInitAll();renderPinnedFontsList();syncUI();_cw={};render();
   showToast('Font "'+f.name+'" deleted','#c44');
 }
 
@@ -3929,6 +3892,7 @@ function initProjects(){
   }
   // Defer panel render until after first paint
   var mvb=document.getElementById('mvBtn');if(mvb){var ap=PROJECTS.find(function(p){return p.id===ACTIVE_PID;});mvb.title='Move to '+((ap&&ap.type==='customer')?'Own Designs':'Customer');}
+  updateOrderInfoBar();
   setTimeout(renderProjectPanel,50);
 }
 
@@ -4078,6 +4042,101 @@ function saveNow(){
       }catch(e){done();showToast('⚠ '+p.orderRef.orderName+' was not sent: '+e.message+' Press Save again.','#c44');}
     });
   });
+}
+// ── A DESIGN OF OUR OWN → INVENTORY AND PRODUCTION PRINTS ──
+function _ownBar(p){
+  var b=document.getElementById('ownBar');if(!b)return;
+  var on=p&&!p.orderRef&&p.type==='own';b.style.display=on?'flex':'none';if(!on)return;
+  var k=p.stock;
+  document.getElementById('ownTxt').innerHTML=k?'<b style="color:#fff;">'+_esc(k.title)+'</b> · '+k.size+'" long<br><span style="color:#888;font-size:11px;">In Inventory and Production prints as '+_esc(k.handle)+'</span>':'<b style="color:#fff;">Your own design</b><br><span style="color:#888;font-size:11px;">When it is ready, add it to Inventory and Production prints</span>';
+  document.getElementById('ownBtn').textContent=k?'Update name, size or picture':'📦 Add to inventory & prints';
+}
+// Made the way Shopify makes a product link from its title, so the two match later
+function _slug(t){return String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’‘`]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
+var _stk=null;
+async function opStock(){
+  if(opStock._on)return;
+  peExit(true);
+  var p=PROJECTS.find(function(x){return x.id===ACTIVE_PID;});if(!p||p.orderRef)return;
+  desel();render();opStock._on=true;
+  var pic=null;
+  try{pic=await new Promise(function(ok){
+    _svgToCanvas(2,function(cv){
+      var b=_pixelBBox(cv);if(!b){ok(null);return;}
+      // 3000 dots on the long side: sharp at 300 dots an inch up to 10 inches
+      var part={x:b.x/2-3,y:b.y/2-3,w:b.w/2+6,h:b.h/2+6};
+      _renderDesignToCanvas(3000/Math.max(b.w/2,b.h/2),function(big){
+        var bb=_pixelBBox(big);if(!bb){ok(null);return;}
+        _crop(big,bb.x,bb.y,bb.w,bb.h,function(blob){ok({blob:blob,w:bb.w,h:bb.h});});
+      },part);
+    });
+  });}catch(e){}
+  opStock._on=false;
+  if(ACTIVE_PID!==p.id)return;
+  if(!pic||!pic.blob){showToast('The canvas is empty. Write the quote first.','#c44');return;}
+  var k=p.stock||{},st='width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--b2);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px;outline:none;',lb='display:block;font-size:11px;color:#aaa;margin:12px 0 4px;';
+  var words=_plain(D.lines),name=k.title||(/^[\x20-\x7e]+$/.test(words)?words.toLowerCase().replace(/(^|\s)[a-z]/g,function(c){return c.toUpperCase();}):'');
+  _stk={pid:p.id,pic:pic,url:URL.createObjectURL(pic.blob),own:!!p.stock};
+  var ov=document.createElement('div');ov.id='stkOv';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9998;display:flex;align-items:center;justify-content:center;padding:14px;';
+  ov.innerHTML='<div style="background:var(--p2);border-radius:16px;padding:20px;width:min(420px,100%);max-height:94vh;overflow:auto;">'
+    +'<div style="font-family:Fraunces,serif;font-weight:700;font-size:18px;margin-bottom:12px;">'+(k.handle?'Update this design':'Add to inventory & prints')+'</div>'
+    +'<img src="'+_stk.url+'" alt="Cropped design" style="display:block;width:100%;max-height:170px;object-fit:contain;background:#fff1;border-radius:8px;">'
+    +'<label style="'+lb+'" for="stkT">Name</label><input id="stkT" maxlength="80" style="'+st+'" placeholder="In English letters" oninput="_stkSync()">'
+    +'<label style="'+lb+'" for="stkL">Length of the longest side, in inches</label><input id="stkL" type="number" inputmode="decimal" min="2" max="24" step="0.1" style="'+st+'" placeholder="7" oninput="_stkSync()">'
+    +'<div style="display:flex;gap:6px;margin-top:6px;">'+[6,6.5,7,8,9].map(function(n){return '<button type="button" onclick="document.getElementById(\'stkL\').value='+n+';_stkSync()" style="flex:1;padding:7px 0;border:1px solid var(--b2);border-radius:7px;background:var(--fa);color:var(--tx);font-size:12px;cursor:pointer;">'+n+'"</button>';}).join('')+'</div>'
+    +'<div id="stkI" style="font-size:12px;color:#aaa;line-height:1.6;margin-top:12px;min-height:38px;overflow-wrap:anywhere;"></div>'
+    +'<div id="stkE" role="alert" style="font-size:12px;color:#ff8a80;line-height:1.5;"></div>'
+    +'<div style="display:flex;gap:8px;margin-top:12px;"><button onclick="clStock()" style="flex:1;padding:12px;border:none;border-radius:9px;background:var(--fa);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;">Cancel</button>'
+    +'<button id="stkGo" onclick="saveStock()" style="flex:2;padding:12px;border:none;border-radius:9px;background:#2d7d46;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">'+(k.handle?'Update both':'Add to both')+'</button></div>'
+    +(k.handle?'<button onclick="rmStock()" style="display:block;margin:14px auto 0;background:none;border:none;color:#e08080;font-size:12px;text-decoration:underline;cursor:pointer;">Remove from both</button>':'')+'</div>';
+  ov.addEventListener('mousedown',function(e){if(e.target===ov)clStock();});
+  ov.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')clStock();else if(e.key==='Enter'&&e.target.tagName==='INPUT')saveStock();});
+  document.body.appendChild(ov);
+  document.getElementById('stkT').value=name;document.getElementById('stkL').value=k.size||'';_stk.handle=k.handle||'';
+  _stkSync();document.getElementById(name?'stkL':'stkT').focus();
+}
+function clStock(){var o=document.getElementById('stkOv');if(!o||saveStock._on)return;o.remove();URL.revokeObjectURL(_stk.url);_stk=null;}
+function _stkSync(){
+  var h=_stk.own?_stk.handle:_slug(document.getElementById('stkT').value),l=parseFloat(document.getElementById('stkL').value)||0,w=_stk.pic.w,t=_stk.pic.h,big=Math.max(w,t);
+  _stk.handle=h;document.getElementById('stkE').textContent='';
+  document.getElementById('stkI').innerHTML=(h?'Website link: <b style="color:#ddd;">'+_esc(h)+'</b><br>':'')+(l?'Prints '+(l*w/big).toFixed(1)+'" wide × '+(l*t/big).toFixed(1)+'" high':'');
+}
+async function _stkCall(fn,body){
+  var c=_sbCreds(),r=await fetch(c.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:_sbHeaders(c.key),body:JSON.stringify(body)}),d=await r.json().catch(function(){return{};});
+  if(!r.ok)throw new Error(d.message||'Not saved. Try again.');
+  return d;
+}
+function _stkBusy(on){saveStock._on=on;var o=document.getElementById('stkOv');if(o)o.querySelectorAll('button').forEach(function(b){b.disabled=on;b.style.opacity=on?.6:1;});}
+function _stkErr(e){var x=document.getElementById('stkE');if(x)x.textContent=e.message==='Failed to fetch'?'No internet. Try again.':e.message;}
+async function _stkKeep(p,v){
+  if(v)p.stock=v;else delete p.stock;
+  if(ACTIVE_PID===p.id)_commitActive();else p.lastModified=Date.now();
+  _saveProjects();updateOrderInfoBar();renderSidebarOrders();
+  await _sbSaveProject(p);
+}
+async function saveStock(){
+  if(saveStock._on||!_stk)return;
+  var t=document.getElementById('stkT').value.trim().replace(/\s+/g,' '),l=parseFloat(document.getElementById('stkL').value),h=_stk.handle,p=PROJECTS.find(function(x){return x.id===_stk.pid;}),go=document.getElementById('stkGo'),was=go.textContent;
+  if(!t||!h){_stkErr(new Error('Write the name in English letters.'));return;}
+  if(!(l>=2&&l<=24)){_stkErr(new Error('Write the length in inches, between 2 and 24.'));return;}
+  _stkBusy(true);go.textContent='Saving…';
+  try{
+    var c=_sbCreds(),path='prints/'+h+'-'+Date.now()+'.jpg';
+    // Checked first, so a name that is taken does not leave a picture behind
+    await _stkCall('nt_new_design_save',{p_project:String(p.id),p_title:t,p_handle:h,p_length:l,p_image:null});
+    var up=await fetch(c.url+'/storage/v1/object/print-images/'+path,{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+c.key,'Content-Type':'image/jpeg'},body:_stk.pic.blob});
+    if(!up.ok)throw new Error('The picture did not upload. Try again.');
+    var d=await _stkCall('nt_new_design_save',{p_project:String(p.id),p_title:t,p_handle:h,p_length:l,p_image:c.url+'/storage/v1/object/public/print-images/'+path});
+    await _stkKeep(p,{handle:d.handle,title:d.title,size:+d.length_in});
+    _stkBusy(false);clStock();showToast('✓ '+d.title+' is in Inventory and Production prints','#2d7d46');
+  }catch(e){_stkBusy(false);go.textContent=was;_stkErr(e);}
+}
+async function rmStock(){
+  if(saveStock._on||!_stk||!confirm('Remove this design from Inventory and Production prints? The drawing stays here.'))return;
+  var p=PROJECTS.find(function(x){return x.id===_stk.pid;});
+  _stkBusy(true);
+  try{await _stkCall('nt_new_design_remove',{p_project:String(p.id)});await _stkKeep(p,null);_stkBusy(false);clStock();showToast('Removed from both','#c44');}
+  catch(e){_stkBusy(false);_stkErr(e);}
 }
 // Save on an order also puts its picture on the Designs page of the custom app (or replaces the one there)
 async function _sendDesign(p){
@@ -4426,12 +4485,17 @@ function fpRender(pid,q){
     hdr2.textContent='All Fonts';drop.appendChild(hdr2);
   }
 
+  if(!q){
+    var add=document.createElement('div');add.className='fpOpt';add.style.cssText='color:var(--ac);font-weight:700;border-bottom:1px solid #2a2920;';
+    add.textContent='＋ Add your own font…';add.onclick=function(e){e.stopPropagation();fpClose(pid);addOwnFont(pid);};
+    drop.insertBefore(add,drop.firstChild);
+  }
   // All fonts (or search results)
   filtered.forEach(function(f){drop.appendChild(_fpMakeOpt(f,currentVal,pid));});
 }
 function _fpMakeOpt(f,currentVal,pid){
-  var d=document.createElement('div');d.className='fpOpt'+(f.k===currentVal?' sel':'');
-  d.textContent=f.n;
+  var d=document.createElement('div');d.className='fpOpt'+(f.k===currentVal?' sel':'');d.dataset.k=f.k;
+  d.textContent=f.n+(f.own?'  · yours':'');
   var fo=FONTS[f.k];if(fo)d.style.fontFamily=fo.f;
   d.onclick=function(e){e.stopPropagation();fpSelect(pid,f.k,f.n);};
   return d;
@@ -4462,7 +4526,7 @@ function fpOpen(pid){
         var drop=document.getElementById('fpDrop_'+pid);
         if(drop){
           var opts=drop.querySelectorAll('.fpOpt');
-          opts.forEach(function(o){o.classList.toggle('sel',o.textContent===f.n);});
+          opts.forEach(function(o){o.classList.toggle('sel',o.dataset.k===f.k);});
           var selEl=drop.querySelector('.fpOpt.sel');
           if(selEl)selEl.scrollIntoView({block:'nearest'});
         }
@@ -5298,12 +5362,13 @@ function _drawDimArrows(wrap, svgClone){
 }
 
 function doSave(){svG();localStorage.setItem('nt_d',JSON.stringify({D:D,ICONS:ICONS}));var b=document.getElementById('bk');b.classList.add('on');setTimeout(function(){b.classList.remove('on');},2000);}
-function _renderDesignToCanvas(scale, cb){
+function _renderDesignToCanvas(scale, cb, part){
   // Fonts first (a letter measured or drawn before its font arrives comes out in a stand-in), then icons, then draw
   var need=D.words.map(function(w){var f=getWordFont(w);return document.fonts.load(f.s+' '+f.w+' 80px '+f.f,w.text||'A').catch(function(){});});
-  Promise.all(need).then(function(){_cw={};computeBasePos();_renderNow(scale,cb);});
+  Promise.all(need).then(function(){_cw={};computeBasePos();_renderNow(scale,cb,part);});
 }
-function _renderNow(scale, cb){
+// part: only this piece of the canvas (x, y, w, h in canvas units), so a small design can be drawn large
+function _renderNow(scale, cb, part){
   var lost=D.shapes.filter(function(s){return s.type==='icon'&&!resolveIconSrc(s.src);}).map(function(s){return s._srcLabel||'icon';});
   if(lost.length)showToast('⚠ Not in the file: '+lost.join(', ')+'. Add it under Icons.','#c44');
   var iconImgs={};
@@ -5327,12 +5392,13 @@ function _renderNow(scale, cb){
   function _draw(){
     var S=scale;
     var c=document.createElement('canvas');
-    c.width=SVG_W*S;c.height=SVG_H*S;
+    c.width=Math.ceil((part?part.w:SVG_W)*S);c.height=Math.ceil((part?part.h:SVG_H)*S);
     var ctx=c.getContext('2d');
 
     // Background
     ctx.fillStyle=G.canvas||'#f2ece3';
     ctx.fillRect(0,0,c.width,c.height);
+    if(part)ctx.translate(-part.x*S,-part.y*S);
 
     // Sort all objects by order
     var objs=[];
