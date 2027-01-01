@@ -58,7 +58,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 #tb .tcx{width:18px;height:18px;border:none;background:none;color:var(--mu);cursor:pointer;font-size:12px;}
 .tr{display:flex;align-items:center;gap:5px;margin-bottom:5px;}
 .trl{font-size:9px;color:var(--mu);width:42px;flex-shrink:0;}
-.tsl{flex:1;accent-color:var(--ac);}
+.typ{cursor:text;line-height:18px;text-decoration:underline dotted var(--mu);text-underline-offset:3px;}.typi{width:40px;box-sizing:border-box;font:700 10px inherit;font-size:10px;text-align:right;color:var(--tx);background:var(--fa);border:1px solid var(--ac);border-radius:4px;padding:1px 3px;line-height:14px;outline:none;}
+.tsl{flex:1;min-width:0;accent-color:var(--ac);}
 .trv{font-size:9px;color:var(--tx);font-weight:700;width:28px;text-align:right;}
 .trs{width:14px;height:14px;border:none;background:none;color:var(--mu);cursor:pointer;font-size:10px;padding:0;}
 .trs:hover{color:var(--ac);}
@@ -257,7 +258,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
           <div class="csw" style="width:22px;height:18px;margin-right:4px;"><div class="cswb" id="shFC" style="background:#888"></div><input type="color" id="shFI" value="#888888" oninput="adjShape('fc',this.value)"></div>
           <span style="font-size:9px;color:var(--mu);">Stroke</span>
           <div class="csw" style="width:22px;height:18px;margin-left:4px;"><div class="cswb" id="shSC" style="background:#111"></div><input type="color" id="shSI" value="#111111" oninput="adjShape('sc',this.value)"></div>
-          <input class="tsl" type="range" id="shSW" min="0" max="12" value="2" step="0.5" oninput="adjShape('sw',+this.value)" style="margin-left:4px;">
+          <input class="tsl" type="range" id="shSW" min="0" max="12" value="2" step="0.5" oninput="adjShape('sw',+this.value)" style="margin-left:4px;"><span class="trv" id="shSWv">2</span>
         </div>
       </div>
       <!-- Word controls -->
@@ -456,7 +457,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 <!-- Popups -->
 <div class="pop" id="popWtB">
   <div class="poph">Font Weight (all words)</div>
-  <div style="font-size:8px;color:var(--mu);padding:0 2px 4px;">Note: Lobster, Abril, Bebas have only one weight</div>
+  <div style="font-size:8px;color:var(--mu);padding:0 2px 4px;">Click the number to type your own</div>
   <div class="pr"><input class="psl" type="range" id="slWtB" min="100" max="900" value="900" step="10"
     oninput="setAllWeight(+this.value);">
   <span class="pv2" id="vWtB">900</span></div>
@@ -473,7 +474,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 <div class="pop" id="popSwB">
   <div class="poph">Stroke Width</div>
   <div class="pr"><input class="psl" type="range" id="slSwB" min="0" max="20" value="8" step="0.5"
-    oninput="G.sw=+this.value;document.getElementById('pvSwB').textContent=this.value;document.getElementById('vSw').textContent=this.value;document.getElementById('slSw').value=this.value;svG();render();autoSave();">
+    oninput="setAllStroke(+this.value);">
   <span class="pv2" id="vSwB">8</span></div>
 </div>
 <div class="pop" id="popSz"><div class="plb">Font size</div><div class="prow"><input class="psl" type="range" id="slSz" min="20" max="200" value="80" step="1" oninput="gs('sz',+this.value)"><div class="pvl" id="vSz">80</div></div></div>
@@ -511,7 +512,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
         <span style="font-size:11px;color:var(--mu);width:70px;">Stroke W</span>
         <input type="range" id="gSwSlider" min="0" max="30" step="1" value="8"
-          oninput="G.sw=+this.value;document.getElementById('gSwVal').textContent=this.value;svG();_cw={};render();updateStylePreview();autoSave();"
+          oninput="setAllStroke(+this.value);updateStylePreview();"
           style="flex:1;accent-color:var(--ac);">
         <span id="gSwVal" style="font-size:11px;color:#ddd;width:30px;text-align:right;">8</span>
       </div>
@@ -600,7 +601,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
       <div class="scr"><span class="slb">Fill</span><div class="csw"><div class="cswb" id="swF" style="background:#888"></div><input type="color" id="cF" value="#888888" oninput="sSC('f',this.value)"></div><span style="font-size:9px;color:var(--mu);font-family:monospace" id="vF">#888888</span></div>
       <div class="scr"><span class="slb">Stroke</span><div class="csw"><div class="cswb" id="swS" style="background:#111"></div><input type="color" id="cS" value="#111111" oninput="sSC('s',this.value)"></div><span style="font-size:9px;color:var(--mu);font-family:monospace" id="vS">#111111</span></div>
       <div class="scr"><span class="slb">Canvas</span><div class="csw"><div class="cswb" id="swC" style="background:#f2ece3"></div><input type="color" id="cC" value="#f2ece3" oninput="sSC('c',this.value)"></div><span style="font-size:9px;color:var(--mu);font-family:monospace" id="vC">#f2ece3</span></div>
-      <div class="sr"><span class="slb">Stroke width</span><input class="ssl" type="range" id="slSw" min="0" max="14" value="4" step="0.5" oninput="G.sw=+this.value;document.getElementById('vSw').textContent=this.value;svG();render();autoSave();"><div class="ssv" id="vSw">4</div></div>
+      <div class="sr"><span class="slb">Stroke width</span><input class="ssl" type="range" id="slSw" min="0" max="14" value="4" step="0.5" oninput="setAllStroke(+this.value);"><div class="ssv" id="vSw">4</div></div>
     </div>
     <div class="ss">
       <div class="sl">Spacing</div>
@@ -797,8 +798,8 @@ function _checkPin(){
 // ─────────────────────────────────────────────────────────────
 'use strict';
 // ── STATE ─────────────────────────────────────────────────
-var G={fill:'#888888',stroke:'#111111',canvas:'#f2ece3',sw:4};
-var D={lines:[],font:'bold',sz:80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false};
+var G={fill:'#888888',stroke:'#111111',canvas:'#f2ece3',sw:1};
+var D={lines:[],font:'bold',sz:80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false,rv:1};
 // word: {id,text,li,order,dx,dy,sc,rot,kern,ltrs:[{sc,dx,dy}]}
 // shape: {id,type:'rect'|'circle'|'line'|'icon',x,y,w,h,r,rot,fill,stroke,sw,src,order}
 var SVG_W=1000,SVG_H=500,Z=1;
@@ -1149,9 +1150,13 @@ function render(){
           t2.setAttribute('font-family',wfo.f);t2.setAttribute('font-size',c.lfs);
           t2.setAttribute('font-weight',wfo.w);t2.setAttribute('font-style',wfo.s);
           t2.setAttribute('fill',isSel?'var(--ac)':(w.fill||G.fill));t2.setAttribute('stroke',w.stroke||G.stroke);
-          t2.setAttribute('stroke-width',Math.max(2,w.sw!=null?w.sw:G.sw)*2);t2.setAttribute('paint-order','stroke fill');
+          t2.setAttribute('stroke-width',_swv(w)*2);t2.setAttribute('paint-order','stroke fill');
           t2.textContent=c.ch||'';
           var _wlpH=w.ltrs&&w.ltrs[c.ci];if(_wlpH&&_wlpH.kern)t2.setAttribute('letter-spacing',_wlpH.kern);
+          if(wfo.e){
+            t2.setAttribute('stroke-width',_swv(w)*2+wfo.e*c.lfs);gWin.appendChild(t2);t2=t2.cloneNode(true);
+            t2.setAttribute('stroke',t2.getAttribute('fill'));t2.setAttribute('stroke-width',wfo.e*c.lfs);
+          }
           gWin.appendChild(t2);
           g.appendChild(gWin);
         } else {
@@ -1175,26 +1180,31 @@ function render(){
           t2.setAttribute('font-family',wfo.f);t2.setAttribute('font-size',c.lfs);
           t2.setAttribute('font-weight',wfo.w);t2.setAttribute('font-style',wfo.s);
           t2.setAttribute('fill',isSel?'var(--ac)':(w.fill||G.fill));t2.setAttribute('stroke',w.stroke||G.stroke);
-          t2.setAttribute('stroke-width',Math.max(2,w.sw!=null?w.sw:G.sw)*2);t2.setAttribute('paint-order','stroke fill');
+          t2.setAttribute('stroke-width',_swv(w)*2);t2.setAttribute('paint-order','stroke fill');
           t2.textContent=c.ch||'';
           var _wlpV=w.ltrs&&w.ltrs[c.ci];if(_wlpV&&_wlpV.kern)t2.setAttribute('letter-spacing',_wlpV.kern);
+          if(wfo.e){
+            t2.setAttribute('stroke-width',_swv(w)*2+wfo.e*c.lfs);gWinV.appendChild(t2);t2=t2.cloneNode(true);
+            t2.setAttribute('stroke',t2.getAttribute('fill'));t2.setAttribute('stroke-width',wfo.e*c.lfs);
+          }
           gWinV.appendChild(t2);
           g.appendChild(gWinV);
         }
       }
-      var _wFill=w.fill||G.fill;var _wStroke=w.stroke||G.stroke;var _wSw=Math.max(2,w.sw!=null?w.sw:G.sw)*2;
+      var _wFill=w.fill||G.fill;var _wStroke=w.stroke||G.stroke;var _wSw=_swv(w)*2;
       t.setAttribute('fill',isSelL?'#c47a45':_wFill);
       t.setAttribute('stroke',_wStroke);
       t.setAttribute('stroke-width',_wSw);
       t.setAttribute('stroke-linejoin','round');
       t.setAttribute('paint-order','stroke fill');
       t.setAttribute('pointer-events','none');
-      if(_lp9){
-        // The browser thickens some fonts on both sides of the outline; a stroke in the fill colour does the same
-        var _e9=_lp9.e*c.lfs,t9=t.cloneNode();
-        t.setAttribute('stroke-width',_wSw+_e9);g.appendChild(t);
-        t9.setAttribute('stroke',_e9?(isSelL?'#c47a45':_wFill):'none');t9.setAttribute('stroke-width',_e9);t=t9;
-      } else t.textContent=c.ch;
+      if(!_lp9)t.textContent=c.ch;
+      // Thickness beyond the font's own: the outline moves out and a stroke in the fill colour fills the gap
+      var _e9=(_lp9?_lp9.e:wfo.e)*c.lfs;
+      if(_e9){
+        t.setAttribute('stroke-width',_wSw+_e9);g.appendChild(t);t=t.cloneNode(true);
+        t.setAttribute('stroke',isSelL?'#c47a45':_wFill);t.setAttribute('stroke-width',_e9);
+      }
       g.appendChild(t);
 
       // Letter selection highlight box
@@ -1325,7 +1335,7 @@ function render(){
       ft.setAttribute('font-family',fwfo.f);ft.setAttribute('font-size',flfs);
       ft.setAttribute('font-weight',fwfo.w);ft.setAttribute('font-style',fwfo.s);
       ft.setAttribute('fill',G.fill);ft.setAttribute('stroke',G.stroke);
-      ft.setAttribute('stroke-width',Math.max(2,G.sw)*2);ft.setAttribute('stroke-linejoin','round');
+      ft.setAttribute('stroke-width',_swv()*2);ft.setAttribute('stroke-linejoin','round');
       ft.setAttribute('paint-order','stroke fill');ft.setAttribute('pointer-events','none');
       ft.textContent=fw.text[FOCUS.li];svg.appendChild(ft);
       // Re-render existing focus shape if any
@@ -1379,7 +1389,7 @@ function render(){
   var _sp=document.getElementById('settPrev');
   if(_sp&&document.getElementById('sov')&&document.getElementById('sov').classList.contains('on')){
     var _fo=FONTS[D.font]||FONTS.bold;
-    var _sw=Math.max(2,G.sw)*2;
+    var _sw=_swv()*2;
     _sp.style.background=G.canvas;
     _sp.innerHTML='<text x="500" y="220" text-anchor="middle" font-family="'+_fo.f+'" font-size="160" font-weight="'+_fo.w+'" fill="'+G.fill+'" stroke="'+G.stroke+'" stroke-width="'+_sw+'" paint-order="stroke fill">Singh</text>'
       +'<text x="500" y="400" text-anchor="middle" font-family="'+_fo.f+'" font-size="160" font-weight="'+_fo.w+'" fill="'+G.fill+'" stroke="'+G.stroke+'" stroke-width="'+_sw+'" paint-order="stroke fill">is King</text>';
@@ -1404,19 +1414,19 @@ function renderShape(svg,ns,sh){
     el.setAttribute('x',sh.x-sh.w/2);el.setAttribute('y',sh.y-sh.h/2);
     el.setAttribute('width',sh.w);el.setAttribute('height',sh.h);
     el.setAttribute('rx',sh.r||0);
-    el.setAttribute('fill',sh.fill||'none');el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',sh.sw||G.sw);
+    el.setAttribute('fill',sh.fill||'none');el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',_ssw(sh));
     el.setAttribute('data-sid',sh.id);g.appendChild(el);
   } else if(sh.type==='circle'){
     var el=document.createElementNS(ns,'ellipse');
     el.setAttribute('cx',sh.x);el.setAttribute('cy',sh.y);
     el.setAttribute('rx',sh.w/2);el.setAttribute('ry',sh.h/2);
-    el.setAttribute('fill',sh.fill||'none');el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',sh.sw||G.sw);
+    el.setAttribute('fill',sh.fill||'none');el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',_ssw(sh));
     el.setAttribute('data-sid',sh.id);g.appendChild(el);
   } else if(sh.type==='line'){
     var el=document.createElementNS(ns,'line');
     el.setAttribute('x1',sh.x);el.setAttribute('y1',sh.y);
     el.setAttribute('x2',sh.x2||sh.x+200);el.setAttribute('y2',sh.y2||sh.y);
-    el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',sh.sw||G.sw);
+    el.setAttribute('stroke',sh.stroke||G.stroke);el.setAttribute('stroke-width',_ssw(sh));
     el.setAttribute('stroke-linecap','round');
     el.setAttribute('data-sid',sh.id);g.appendChild(el);
   } else if(sh.type==='editpath'&&sh.pathData){
@@ -1425,7 +1435,7 @@ function renderShape(svg,ns,sh){
     ep.setAttribute('d',sh.pathData);
     ep.setAttribute('fill',sh.fill||G.fill);
     ep.setAttribute('stroke',sh.stroke||G.stroke);
-    ep.setAttribute('stroke-width',sh.sw||G.sw);
+    ep.setAttribute('stroke-width',_ssw(sh));
     ep.setAttribute('paint-order',sh.paintOrder||'stroke fill');
     if(sh.fillRule)ep.setAttribute('fill-rule',sh.fillRule);
     ep.setAttribute('data-sid',sh.id);
@@ -1465,7 +1475,7 @@ function renderShape(svg,ns,sh){
     pathEl.setAttribute('d',d);
     pathEl.setAttribute('fill','none');
     pathEl.setAttribute('stroke',sh.stroke||G.stroke);
-    pathEl.setAttribute('stroke-width',sh.sw||G.sw);
+    pathEl.setAttribute('stroke-width',_ssw(sh));
     pathEl.setAttribute('stroke-linecap','round');
     pathEl.setAttribute('stroke-linejoin','round');
     pathEl.setAttribute('data-sid',sh.id);
@@ -1519,7 +1529,7 @@ function renderShape(svg,ns,sh){
     var fcmp=document.createElementNS(ns,'feComposite');fcmp.setAttribute('in','fc');fcmp.setAttribute('in2','SourceGraphic');fcmp.setAttribute('operator','in');fcmp.setAttribute('result','filled');filt2.appendChild(fcmp);
 
     // ── STROKE layer: dilate alpha → flood stroke color → subtract original (outside only) ──
-    var _strokeW=Math.max(1,_iSw); // same outline as the letters and as the download
+    var _strokeW=D.rv?_iSw:Math.max(1,_iSw); // same outline as the letters and as the download
     var fdilate=document.createElementNS(ns,'feMorphology');fdilate.setAttribute('in','SourceGraphic');fdilate.setAttribute('operator','dilate');fdilate.setAttribute('radius',_strokeW);fdilate.setAttribute('result','dilated');filt2.appendChild(fdilate);
     var fstroke=document.createElementNS(ns,'feFlood');
     var _sc=hexToRgb(_iStroke);
@@ -1865,6 +1875,7 @@ function _letterBox(w,i,x){
   else{
     if(m.actualBoundingBoxRight+m.actualBoundingBoxLeft<=0)return null;
     l=x-m.actualBoundingBoxLeft*k*stx;r=x+m.actualBoundingBoxRight*k*stx;t=y-m.actualBoundingBoxAscent*k*sty;b=y+m.actualBoundingBoxDescent*k*sty;
+    var e0=f.e/2*fs;l-=e0*stx;r+=e0*stx;t-=e0*sty;b+=e0*sty;
   }
   var o=_boxOf([[l,t],[r,t],[r,b],[l,b]],w.rot,bp.bcx+(w.dx||0),bp.bcy+(w.dy||0));
   if(!w.rot)o.base=y;
@@ -2873,7 +2884,7 @@ function _buildOrderProject(o){
   var fill=_colourHex(o.colour)||G.fill||'#7a7f78';
   var id=Date.now();while(PROJECTS.some(function(p){return p.id===id;}))id++;
   var lines=(o.lines||[]).filter(function(l){return l&&l.trim();});
-  var d={lines:lines.slice(),font:fKey,sz:90,kn:_gBase.kn,ls:_gBase.ls,bold:true,italic:false,words:[],shapes:[],gv:2};
+  var d={lines:lines.slice(),font:fKey,sz:90,kn:_gBase.kn,ls:_gBase.ls,bold:true,italic:false,words:[],shapes:[],gv:2,rv:1};
   // The layout is worked out on the real canvas state, which is put back right after
   var keepD=D,keepKn=G.kn,keepLs=G.ls;
   D=d;G.kn=_gBase.kn;G.ls=_gBase.ls;_cw={};
@@ -2903,7 +2914,7 @@ function _buildOrderProject(o){
       if(cb)put({iconLabel:m?m[1].trim():o.crownIcon},'_crown',cb.bx+cs*0.5,cb.by-cb.fs*0.9-cs*0.4,cs);
     }
   }finally{D=keepD;G.kn=keepKn;G.ls=keepLs;_cw={};}
-  return{id:id,name:o.orderName+' · '+(_plain(lines)||o.customer),type:'customer',D:d,thumb:'',ts:id,lastModified:id,orderRef:_orderRef(o)};
+  return{id:id,name:o.orderName+' · '+(_plain(lines)||o.customer),type:'customer',D:d,G_snap:{sw:_SW0},thumb:'',ts:id,lastModified:id,orderRef:_orderRef(o)};
 }
 
 function _buildAllSnap(ids){
@@ -2954,7 +2965,7 @@ function updTB(){
     document.getElementById('shFC').style.background=sh.fill||'none';
     document.getElementById('shSC').style.background=sh.stroke||G.stroke;
     var _ic=sh.type==='icon';
-    document.getElementById('shSW').value=_ic?(sh.iconSw!=null?sh.iconSw:G.sw):(sh.sw||G.sw);
+    var _ssv=_ic?(sh.iconSw!=null?sh.iconSw:G.sw):_ssw(sh);document.getElementById('shSW').value=_ssv;document.getElementById('shSWv').textContent=_ssv;
     if(_ic){document.getElementById('shFC').style.background=sh.iconFill||G.fill;document.getElementById('shSC').style.background=sh.iconStroke||G.stroke;}
     document.getElementById('shRow').style.display=sh.type==='rect'?'flex':'none';
     document.getElementById('shIconRow').style.display=_ic?'flex':'none';
@@ -2975,11 +2986,11 @@ function updTB(){
   document.getElementById('tbPts').style.display=isL||splitGraphemes(w.text).length===1?'':'none';
   var lzBtn=document.getElementById('tbLZ');var lzBtnB=document.getElementById('tbLZb');
   // Sync weight buttons
-  var _cfw=getWordFont(w).w;
+  var _cfw=getWordFont(w).v;
   var _slFw=document.getElementById('slFw');if(_slFw)_slFw.value=_cfw;
   var _tvFw=document.getElementById('tvFw');if(_tvFw)_tvFw.textContent=_cfw;
   // Sync word color dots
-  var _slWSw=document.getElementById('slWordSw');var _tvWSw=document.getElementById('tvWordSw');var _wsw=w&&w.sw!=null?w.sw:G.sw;if(_slWSw)_slWSw.value=_wsw;if(_tvWSw)_tvWSw.textContent=_wsw;
+  var _slWSw=document.getElementById('slWordSw');var _tvWSw=document.getElementById('tvWordSw');var _wsw=_swv(w);if(_slWSw)_slWSw.value=_wsw;if(_tvWSw)_tvWSw.textContent=_wsw;
   var _wfd=document.getElementById('wFillDot');if(_wfd)_wfd.style.background=w&&w.fill?w.fill:G.fill||'#7a7f78';
   var _wsd=document.getElementById('wStrokeDot');if(_wsd)_wsd.style.background=w&&w.stroke?w.stroke:G.stroke||'#1a1a1a';
   // Show icon tint pill when icon selected
@@ -3014,7 +3025,7 @@ function toggleWordStyle(s){
   _cw={};render();
 }
 // Bold is the thickness itself: kept apart from the Weight slider, the button lit up and changed nothing
-function _isBold(w){return +getWordFont(w).w>=600;}
+function _isBold(w){return +getWordFont(w).v>=600;}
 function _isItal(w){return getWordFont(w).s==='italic';}
 // A font whose file is already heavy is drawn the same at every weight
 function _oneWeight(w){
@@ -3023,16 +3034,16 @@ function _oneWeight(w){
   return n[0]===n[1];
 }
 function _setStyle(s,ws,on){
+  if(s==='bold')_modern();
   ws.forEach(function(w){
-    if(s==='bold'){w.fw=on?900:400;delete w.bold;}
+    if(s==='bold'){w.fw=on?700:400;delete w.bold;}
     else w.italic=on?true:'no'; // 'no' also straightens a font that leans by itself
   });
-  if(s==='bold'&&ws.length&&ws.every(_oneWeight))showToast('This font comes in one thickness only. Use Stroke to make it heavier');
-  else if(s==='bold'&&ws.some(function(w){return (w.ltrs||[]).some(function(l,i){return _lpath(w,i);});}))showToast('Letters edited with Points keep their own thickness');
+  if(s==='bold'&&ws.some(function(w){return (w.ltrs||[]).some(function(l,i){return _lpath(w,i);});}))showToast('Letters edited with Points keep their own thickness');
 }
 // "All words" means all: words with a thickness of their own used to ignore the slider
 function setAllWeight(v){
-  snapSlider('gfw');G.fw=v;D.words.forEach(function(w){delete w.fw;delete w.bold;});
+  snapSlider('gfw');_modern();G.fw=v;D.words.forEach(function(w){delete w.fw;delete w.bold;});
   ['pvWtB','vWtB','gFwVal'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent=v;});
   ['slWtB','gFwSlider'].forEach(function(id){var e=document.getElementById(id);if(e&&+e.value!==v)e.value=v;});
   svG();_cw={};render();autoSave();
@@ -3125,7 +3136,7 @@ function adjShape(p,v){
   if(p==='raw')sh.useRaw=!sh.useRaw;
   if(p==='fc'){sh[ic?'iconFill':'fill']=v;document.getElementById('shFC').style.background=v;}
   if(p==='sc'){sh[ic?'iconStroke':'stroke']=v;document.getElementById('shSC').style.background=v;}
-  if(p==='sw')sh[ic?'iconSw':'sw']=v;
+  if(p==='sw'){_modern();sh[ic?'iconSw':'sw']=v;delete sh._isw;document.getElementById('shSWv').textContent=v;}
   render();
 }
 
@@ -3171,7 +3182,7 @@ function gs(p,v){
 function setWordWeight(fw){
   if(!SEL.id)return;
   var w=gw(SEL.id);if(!w)return;
-  snapSlider('wfw');w.fw=fw;delete w.bold;
+  snapSlider('wfw');_modern();w.fw=fw;delete w.bold;
   var sl=document.getElementById('slFw');if(sl)sl.value=fw;
   var tv=document.getElementById('tvFw');if(tv)tv.textContent=fw;
   render();
@@ -3192,7 +3203,7 @@ function toggleGStyle(s){
   var on=ws.length?!ws.every(s==='bold'?_isBold:_isItal):!(s==='bold'?(G.fw||(D.bold?900:400))>=600:D.italic);
   snap();_setStyle(s,ws,on);
   if(all){ // words written later follow too
-    if(s==='bold'){D.bold=on;G.fw=on?900:400;svG();}else D.italic=on;
+    if(s==='bold'){D.bold=on;G.fw=on?700:400;svG();}else D.italic=on;
   }
   _cw={};render();
 }
@@ -3201,6 +3212,42 @@ function _syncStyleBtns(){
   var b=document.getElementById('gBold'),i=document.getElementById('gItal');
   if(b)b.classList.toggle('on',ws.length?ws.every(_isBold):(G.fw||900)>=600);
   if(i)i.classList.toggle('on',ws.length?ws.every(_isItal):!!D.italic);
+}
+// What the browser itself adds for bold, as a share of the letter size
+var _THICK=1/32,_SW0=1;
+// 1: the file holds one thickness, 2: it holds normal and bold. The browser jumps from one to the other, so the steps between are drawn.
+// Other scripts come from a fallback font that has every thickness.
+function _fontKind(w,key){
+  if(/[\u0590-\u0DFF]/.test(w.text||''))return 0;
+  if(['abril','lobster','bebas','pacifico','andalusia','recoleta'].indexOf(key)>=0||/^custom_/.test(key))return 1;
+  return key==='comic'||key==='amaranth'?2:0;
+}
+function _swv(w){var v=w&&w.sw!=null?w.sw:G.sw;if(v==null)v=_SW0;return D.rv?Math.max(0,v):Math.max(2,v);}
+function _ssw(s){return D.rv&&s.sw!=null?s.sw:(s.sw||G.sw);}
+// Designs without rv were drawn with an outline of at least 2 and only two thicknesses. They keep that look;
+// the first change of stroke or weight writes down the numbers they were really drawn with.
+function _modern(){
+  if(D.rv)return;
+  var fw=D.words.map(function(w){
+    var v=+getWordFont(w).v,k=_fontKind(w,w.font||D.font);
+    return k===1?(v>=600&&!_oneWeight(w)?900:400):k===2&&v>400&&v<700?(v>500?700:400):v;
+  });
+  D.words.forEach(function(w,i){if(fw[i]!==+getWordFont(w).v)w.fw=fw[i];if(w.sw!=null&&w.sw<2)w.sw=2;});
+  D.shapes.forEach(function(s){
+    if(s.type!=='icon'){if(!s.sw)s.sw=G.sw;}
+    else if(G.sw<2){if(s.iconSw==null){s.iconSw=Math.max(1,G.sw);s._isw=1;}else s.iconSw=Math.max(1,s.iconSw);}
+  });
+  G.sw=Math.max(2,G.sw);D.rv=1;_cw={};
+}
+function _showStroke(){
+  var v=_swv();
+  ['pvSwB','vSwB','vSw','gSwVal'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent=v;});
+  ['slSwB','slSw','gSwSlider'].forEach(function(id){var e=document.getElementById(id);if(e&&+e.value!==v)e.value=v;});
+}
+function setAllStroke(v){
+  snapSlider('gsw');_modern();G.sw=v;
+  D.shapes.forEach(function(s){if(s._isw){s.iconSw=null;delete s._isw;}});
+  _showStroke();svG();render();autoSave();
 }
 function getWordFont(w){
   var key=w.font||D.font;
@@ -3211,7 +3258,11 @@ function getWordFont(w){
   // Weight priority: per-word fw > global G.fw > bold flag > font default
   var weight=w.fw?w.fw:(G.fw?G.fw:(bold?900:fo.w));
   var style=italic==='no'?'normal':italic?'italic':fo.s;
-  return{f:_stack(fo.f),w:weight,s:style};
+  var d=weight,e=0,k=D.rv?_fontKind(w,key):0;
+  if(D.rv&&weight>900){d=900;e=(weight-900)/500*_THICK;}
+  if(k===1){d=400;e=Math.max(0,weight-400)/500*_THICK;}
+  else if(k===2&&weight>400&&weight<700){d=400;e=(weight-400)/500*_THICK;}
+  return{f:_stack(fo.f),w:d,s:style,v:weight,e:e}; // v: the number on the slider, w and e: how it is drawn
 }
 function sSC(p,v){
   var k={f:'fill',s:'stroke',c:'canvas'}[p];G[k]=v;
@@ -3786,7 +3837,7 @@ function updateStylePreview(){
   var fw=G.fw||900;
   var fill=G.fill||'#7a7f78';
   var stroke=G.stroke||'none';
-  var sw=stroke==='none'?0:Math.max(2,(G.sw||8))*2;
+  var sw=stroke==='none'?0:_swv()*2;
   sp.innerHTML=''
     +'<rect width="900" height="240" fill="#f5f0e8"/>'
     +'<text x="450" y="110" text-anchor="middle" dominant-baseline="middle"'
@@ -3872,7 +3923,7 @@ function opIconColorPicker(){opIconFillPicker();}
 function toggleIconRaw(){var sh=gs2(SEL.id);if(!sh||sh.type!=='icon')return;snap();sh.useRaw=!sh.useRaw;var b=document.getElementById('iconRawPill');if(b){b.style.background=sh.useRaw?'var(--ac)':'var(--fa)';b.style.color=sh.useRaw?'#111':'var(--mu)';}render();}
 function setWordSw(v){
   var w=gw(SEL.id);if(!w)return;
-  snap();w.sw=v;
+  snapSlider('wsw');_modern();w.sw=v;
   var tv=document.getElementById('tvWordSw');if(tv)tv.textContent=v;
   render();
 }
@@ -4257,8 +4308,8 @@ function newProject(type){
     var curIdx=PROJECTS.findIndex(function(p){return p.id===ACTIVE_PID;});
     if(curIdx>=0)_flush();
   }
-  var id=Date.now();G.kn=_gBase.kn;G.ls=_gBase.ls;UH=[];RH=[];updU();
-  var newProj={id:id,name:'New Design',type:type||'customer',D:{lines:[],font:D.font||'bold',sz:D.sz||80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false,gv:2},thumb:'',ts:id,lastModified:id};
+  var id=Date.now();G.kn=_gBase.kn;G.ls=_gBase.ls;G.sw=_SW0;UH=[];RH=[];updU();
+  var newProj={id:id,name:'New Design',type:type||'customer',D:{lines:[],font:D.font||'bold',sz:D.sz||80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false,gv:2,rv:1},thumb:'',ts:id,lastModified:id};
   PROJECTS.unshift(newProj);
   ACTIVE_PID=id;
   D=JSON.parse(JSON.stringify(newProj.D)); // ICONS stays global — never reset
@@ -4296,7 +4347,7 @@ function deleteProject(id){
     var freshId=Date.now();
     PROJECTS.unshift({id:freshId,name:'New Design',type:_projTab||'customer',D:{lines:[],font:D.font||'bold',sz:D.sz||80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false},ICONS:[],thumb:'',ts:freshId,lastModified:freshId});
     ACTIVE_PID=freshId;
-    D={lines:[],font:D.font||'bold',sz:D.sz||80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false};
+    D={lines:[],font:D.font||'bold',sz:D.sz||80,kn:0,ls:1.2,words:[],shapes:[],bold:true,italic:false,rv:1};
     SEL={id:null,type:'word',mode:'word',li:0,all:false,group:[]};
     _saveProjects();syncUI();render();renderProjectPanel();
     showToast('Moved to trash — starting fresh');
@@ -4948,7 +4999,8 @@ async function _outline(w,ch,fs,file){
   if(f.s==='italic'&&!src.it)out.forEach(function(c){c.forEach(function(n){for(var i=0;i<6;i+=2)n[i]-=n[i+1]*_slant();});});
   // Skia thickens by 1/32 of the size (1/24 when tiny), half of it on either side
   var os=o.face.referenceTable('OS/2');
-  if(!v.length&&+f.w>=600&&os&&os[4]*256+os[5]<600)e=fs>=36?1/32:fs<=9?1/24:1/24+(1/32-1/24)*(fs-9)/27;
+  if(f.e)e=f.e;
+  else if(!v.length&&+f.w>=600&&os&&os[4]*256+os[5]<600)e=fs>=36?1/32:fs<=9?1/24:1/24+(1/32-1/24)*(fs-9)/27;
   return{f:_pathKey(w),e:+e.toFixed(4),c:out.map(function(c){return c.map(function(n){return n.map(function(x){return +x.toFixed(5);});});})};
 }
 // How far this browser leans a font that has no italic of its own
@@ -5458,7 +5510,7 @@ function _drawWord(ctx,w,S){
   var wfKey=w.font||D.font;
   var wFill=w.fill||G.fill||'#7a7f78';
   var wStroke=w.stroke||G.stroke||'#1a1a1a';
-  var sw=Math.max(2,w.sw!=null?w.sw:G.sw)*2*S;
+  var sw=_swv(w)*2*S;
 
   // ═══ EXACT MIRROR of SVG render algorithm (line ~779) ═══
   // chars positioned at lx, advance = cw(ch, lfs, wfKey) + bp.wkn
@@ -5496,8 +5548,10 @@ function _drawWord(ctx,w,S){
       ctx.fillStyle=wFill;ctx.fill(p9);
       if(e9){ctx.strokeStyle=wFill;ctx.lineWidth=e9;ctx.stroke(p9);}
     }else{
-      if(sw>0){ctx.strokeStyle=wStroke;ctx.lineWidth=sw;ctx.strokeText(c.ch,x,y);}
+      var e0=fo.e*c.lfs*S;
+      if(sw>0){ctx.strokeStyle=wStroke;ctx.lineWidth=sw+e0;ctx.strokeText(c.ch,x,y);}
       ctx.fillStyle=wFill;ctx.fillText(c.ch,x,y);
+      if(e0){ctx.strokeStyle=wFill;ctx.lineWidth=e0;ctx.strokeText(c.ch,x,y);}
     }
     ctx.restore();
   };
@@ -5545,15 +5599,15 @@ function _drawShape(ctx,s,S,iconImgs){
     if(rx){ctx.roundRect((s.x-s.w/2)*S,(s.y-s.h/2)*S,s.w*S,s.h*S,[rx]);}
     else{ctx.rect((s.x-s.w/2)*S,(s.y-s.h/2)*S,s.w*S,s.h*S);}
     if(s.fill&&s.fill!=='none'){ctx.fillStyle=s.fill;ctx.fill();}
-    if(s.stroke&&s.stroke!=='none'){ctx.strokeStyle=s.stroke;ctx.lineWidth=(s.sw||G.sw)*S;ctx.stroke();}
+    if(s.stroke&&s.stroke!=='none'){ctx.strokeStyle=s.stroke;ctx.lineWidth=_ssw(s)*S||(D.rv?1e-6:0);ctx.stroke();}
   } else if(s.type==='line'){
-    ctx.lineCap='round';ctx.beginPath();ctx.moveTo(s.x*S,s.y*S);ctx.lineTo((s.x2||s.x+200)*S,(s.y2||s.y)*S);ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=(s.sw||G.sw)*S;ctx.stroke();
+    ctx.lineCap='round';ctx.beginPath();ctx.moveTo(s.x*S,s.y*S);ctx.lineTo((s.x2||s.x+200)*S,(s.y2||s.y)*S);ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=_ssw(s)*S||(D.rv?1e-6:0);ctx.stroke();
   } else if(s.type==='bezier'&&s.points&&s.points.length>1){
-    ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();s.points.forEach(function(p,i){if(!i)ctx.moveTo(p.x*S,p.y*S);else if(p.q)ctx.quadraticCurveTo(p.qx*S,p.qy*S,p.x*S,p.y*S);else ctx.lineTo(p.x*S,p.y*S);});ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=(s.sw||G.sw)*S;ctx.stroke();
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();s.points.forEach(function(p,i){if(!i)ctx.moveTo(p.x*S,p.y*S);else if(p.q)ctx.quadraticCurveTo(p.qx*S,p.qy*S,p.x*S,p.y*S);else ctx.lineTo(p.x*S,p.y*S);});ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=_ssw(s)*S||(D.rv?1e-6:0);ctx.stroke();
   } else if(s.type==='circle'){
     ctx.beginPath();ctx.ellipse(s.x*S,s.y*S,(s.w||60)/2*S,(s.h||60)/2*S,0,0,Math.PI*2);
     if(s.fill&&s.fill!=='none'){ctx.fillStyle=s.fill;ctx.fill();}
-    if(s.stroke&&s.stroke!=='none'){ctx.strokeStyle=s.stroke;ctx.lineWidth=(s.sw||G.sw)*S;ctx.stroke();}
+    if(s.stroke&&s.stroke!=='none'){ctx.strokeStyle=s.stroke;ctx.lineWidth=_ssw(s)*S||(D.rv?1e-6:0);ctx.stroke();}
   } else if(s.type==='icon'&&s.src){
     if(s.flip){ctx.translate(2*s.x*S,0);ctx.scale(-1,1);}
     var src=resolveIconSrc(s.src);
@@ -5613,7 +5667,7 @@ function _drawShape(ctx,s,S,iconImgs){
   } else if(s.type==='editpath'&&s.pathData){
     var p2=new Path2D(s.pathData);
     ctx.save();ctx.scale(S,S);
-    var _ps=function(){if(s.stroke!=='none'){ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=s.sw||G.sw;ctx.stroke(p2);}};
+    var _ps=function(){if(s.stroke!=='none'){ctx.strokeStyle=s.stroke||G.stroke;ctx.lineWidth=_ssw(s)||(D.rv?1e-6:0);ctx.stroke(p2);}};
     var _pf=function(){if(s.fill!=='none'){ctx.fillStyle=s.fill||G.fill;ctx.fill(p2,s.fillRule||'nonzero');}};
     if(/^stroke/.test(s.paintOrder||'stroke fill')){_ps();_pf();}else{_pf();_ps();}
     ctx.restore();
@@ -6246,6 +6300,50 @@ function _customerPicture(scale,cb){
   });
 }
 
+// ── SLIDERS: a number to type, and room past either end ──
+function _sliderRoom(){
+  var nat=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  // slider, number, step, lowest, highest
+  [['slWordSw','tvWordSw',.1,0,100],['slSwB','vSwB',.1,0,100],['slSw','vSw',.1,0,100],['gSwSlider','gSwVal',.1,0,100],['shSW','shSWv',.1,0,100],
+   ['slFw','tvFw',10,100,3000],['slWtB','vWtB',10,100,3000],['gFwSlider','gFwVal',10,100,3000],
+   ['tkn','tvk',.1,-500,1000],['slKn','vKn',.1,-500,1000],['slKnS','vKnS',.1,-500,1000],['gKnSlider','gKnVal',.1,-500,1000],
+   ['tsc','tvs',.01,.02,30],['trt','tvr',1,-180,180],['shRot','shRotv',1,-180,180],
+   ['slSz','vSz',1,5,1000],['slSzS','vSzS',1,5,1000],['slLs','vLs',.01,.1,8],['slLsS','vLsS',.01,.1,8],['gLsSlider','gLsVal',.01,.1,8],
+   ['slStX','vStX',.01,.1,8],['slStY','vStY',.01,.1,8],['shW','shWv',1,1,3000],['shH','shHv',1,1,3000],['shR','shRv',1,0,1000]
+  ].forEach(function(q){
+    var R=document.getElementById(q[0]),V=document.getElementById(q[1]);if(!R||!V)return;
+    var a=+R.min,b=+R.max,L=q[3],H=q[4],half=(b-a)/2,held=false;
+    R.step=q[2];
+    var fit=function(v){
+      if(held||isNaN(v))return; // the scale must not move under a thumb being dragged
+      var snapTo=function(x){return +(Math.round(x/q[2])*q[2]).toFixed(2);};
+      R.min=v<=a&&L<a?snapTo(Math.max(L,v-half)):a;
+      R.max=v>=b&&H>b?snapTo(Math.min(H,v+half)):b;
+    };
+    Object.defineProperty(R,'value',{configurable:true,get:function(){return nat.get.call(this);},set:function(v){fit(+v);nat.set.call(this,v);}});
+    var done=function(){if(held){held=false;var v=nat.get.call(R);R.value=v;}};
+    R.addEventListener('pointerdown',function(){held=true;});
+    R.addEventListener('change',function(){held=false;R.value=nat.get.call(R);});
+    window.addEventListener('pointerup',done);window.addEventListener('pointercancel',done);
+    V.classList.add('typ');V.title='Click to type a number';
+    V.addEventListener('click',function(){
+      var pct=/%/.test(V.textContent),I=document.createElement('input'),over=false;
+      I.className='typi';I.inputMode='decimal';I.value=V.textContent.replace(/[^\d.\-−]/g,'').replace('−','-');
+      V.style.display='none';V.after(I);I.focus();I.select();
+      var end=function(keep){
+        if(over)return;over=true;
+        var n=parseFloat(I.value.replace(',','.').replace('−','-'));I.remove();V.style.display='';
+        if(!keep||isNaN(n))return;
+        R.value=Math.max(L,Math.min(H,pct?n/100:n));
+        R.dispatchEvent(new Event('input',{bubbles:true}));R.value=nat.get.call(R);
+      };
+      I.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter')end(true);else if(e.key==='Escape')end(false);});
+      I.addEventListener('blur',function(){end(true);});
+    });
+  });
+}
+_sliderRoom();
+
 // ── SYNC UI ───────────────────────────────────────────────
 function syncFillDot(){
   var fill=G.fill||'#7a7f78',stroke=G.stroke||'#1a1a1a',canvas=G.canvas||'#f2ece3';
@@ -6260,13 +6358,11 @@ function syncUI(){
   fpSetValue('gFont',D.font||'bold');
   document.getElementById('dn').textContent=(D.lines||[]).join(' · ')||'tap + Text to start';
   ['f','s','c'].forEach(function(p){var k={f:'fill',s:'stroke',c:'canvas'}[p];var sw=document.getElementById('sw'+p.toUpperCase());if(sw)sw.style.background=G[k];var ve=document.getElementById('v'+p.toUpperCase());if(ve)ve.textContent=G[k];var ce=document.getElementById('c'+p.toUpperCase());if(ce)ce.value=G[k];});
-  document.getElementById('slSw').value=G.sw;document.getElementById('vSw').textContent=G.sw;
-  var _pvSwB=document.getElementById('pvSwB');if(_pvSwB)_pvSwB.textContent=G.sw||8;
+  _showStroke();
   var _pvWtB=document.getElementById('pvWtB');if(_pvWtB)_pvWtB.textContent=G.fw||900;
   var _slWtB=document.getElementById('slWtB');if(_slWtB)_slWtB.value=G.fw||900;
   var _slStX=document.getElementById('slStX');if(_slStX){_slStX.value=D.stx||1;var _vsx=document.getElementById('vStX');if(_vsx)_vsx.textContent=Math.round((D.stx||1)*100)+'%';}
   var _slStY=document.getElementById('slStY');if(_slStY){_slStY.value=D.sty||1;var _vsy=document.getElementById('vStY');if(_vsy)_vsy.textContent=Math.round((D.sty||1)*100)+'%';}
-  var _slSwB=document.getElementById('slSwB');if(_slSwB)_slSwB.value=G.sw||8;
   var _pvKnEl=document.getElementById('pvKn');if(_pvKnEl)_pvKnEl.textContent=D.kn||0;
   var _pvLsEl=document.getElementById('pvLs');if(_pvLsEl)_pvLsEl.textContent=D.ls||1.2;
   var _pvSzEl=document.getElementById('pvSz');if(_pvSzEl)_pvSzEl.textContent=D.sz||80;
