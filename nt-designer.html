@@ -458,7 +458,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
   <div class="poph">Font Weight (all words)</div>
   <div style="font-size:8px;color:var(--mu);padding:0 2px 4px;">Note: Lobster, Abril, Bebas have only one weight</div>
   <div class="pr"><input class="psl" type="range" id="slWtB" min="100" max="900" value="900" step="10"
-    oninput="G.fw=+this.value;document.getElementById('pvWtB').textContent=this.value;svG();_cw={};render();autoSave();">
+    oninput="setAllWeight(+this.value);">
   <span class="pv2" id="vWtB">900</span></div>
 </div>
 <div class="pop" id="popStB">
@@ -503,7 +503,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
         <span style="font-size:11px;color:var(--mu);width:70px;">Weight</span>
         <input type="range" id="gFwSlider" min="100" max="900" step="10" value="900"
-          oninput="G.fw=+this.value;document.getElementById('gFwVal').textContent=this.value;svG();_cw={};render();updateStylePreview();autoSave();"
+          oninput="setAllWeight(+this.value);updateStylePreview();"
           style="flex:1;accent-color:var(--ac);">
         <span id="gFwVal" style="font-size:11px;color:#ddd;width:30px;text-align:right;">900</span>
       </div>
@@ -2928,6 +2928,8 @@ function cycleMode(){
 }
 
 function updTB(){
+  _syncStyleBtns();
+  var _ts=document.getElementById('tsnap');if(SEL.id&&/item/.test(_ts.textContent))_ts.textContent='';
   var tb=document.getElementById('tb');
   if(!SEL.id&&(SEL.group||[]).length===0&&!SEL.all){tb.style.display='none';return;}
   if((SEL.group||[]).length>0&&!SEL.id){
@@ -2973,7 +2975,7 @@ function updTB(){
   document.getElementById('tbPts').style.display=isL||splitGraphemes(w.text).length===1?'':'none';
   var lzBtn=document.getElementById('tbLZ');var lzBtnB=document.getElementById('tbLZb');
   // Sync weight buttons
-  var _cfw=w&&w.fw?w.fw:900;
+  var _cfw=getWordFont(w).w;
   var _slFw=document.getElementById('slFw');if(_slFw)_slFw.value=_cfw;
   var _tvFw=document.getElementById('tvFw');if(_tvFw)_tvFw.textContent=_cfw;
   // Sync word color dots
@@ -2997,8 +2999,8 @@ function updTB(){
   var wf=document.getElementById('wFont');if(wf)wf.value=w.font||'';
   fpSetValue('wFont',w&&w.font?w.font:(D.font||'bold')); // update picker display
   var wb=document.getElementById('wBold');var wi=document.getElementById('wItal');
-  if(wb){var isBold=w.bold!==undefined?w.bold:D.bold;wb.style.background=isBold?'var(--ac)':'var(--fa)';wb.style.color=isBold?'#fff':'var(--tx)';}
-  if(wi){var isItal=w.italic!==undefined?w.italic:D.italic;wi.style.background=isItal?'var(--ac)':'var(--fa)';wi.style.color=isItal?'#fff':'var(--tx)';}
+  if(wb){var isBold=_isBold(w);wb.style.background=isBold?'var(--ac)':'var(--fa)';wb.style.color=isBold?'#fff':'var(--tx)';}
+  if(wi){var isItal=_isItal(w);wi.style.background=isItal?'var(--ac)':'var(--fa)';wi.style.color=isItal?'#fff':'var(--tx)';}
   var k=w.kern!==null&&w.kern!==undefined?w.kern:D.kn;
   var sc2=isL&&lp?lp.sc:w.sc;
   document.getElementById('tkn').value=k;document.getElementById('tvk').textContent=parseFloat(k).toFixed(1);
@@ -3008,9 +3010,32 @@ function updTB(){
 
 function toggleWordStyle(s){
   var w=gw(SEL.id);if(!w)return;snap();
-  if(s==='bold') w.bold=w.bold===undefined?!D.bold:!w.bold;
-  if(s==='italic') w.italic=w.italic===undefined?!D.italic:!w.italic;
+  _setStyle(s,[w],!(s==='bold'?_isBold(w):_isItal(w)));
   _cw={};render();
+}
+// Bold is the thickness itself: kept apart from the Weight slider, the button lit up and changed nothing
+function _isBold(w){return +getWordFont(w).w>=600;}
+function _isItal(w){return getWordFont(w).s==='italic';}
+// A font whose file is already heavy is drawn the same at every weight
+function _oneWeight(w){
+  var c=document.createElement('canvas');c.width=90;c.height=90;var x=c.getContext('2d',{willReadFrequently:true}),f=getWordFont(w);
+  var n=[400,900].map(function(wt){x.clearRect(0,0,90,90);x.font=f.s+' '+wt+' 60px '+f.f;x.fillText(_graphemes(w.text)[0]||'A',12,64);var d=x.getImageData(0,0,90,90).data,t=0;for(var i=3;i<d.length;i+=4)t+=d[i];return t;});
+  return n[0]===n[1];
+}
+function _setStyle(s,ws,on){
+  ws.forEach(function(w){
+    if(s==='bold'){w.fw=on?900:400;delete w.bold;}
+    else w.italic=on?true:'no'; // 'no' also straightens a font that leans by itself
+  });
+  if(s==='bold'&&ws.length&&ws.every(_oneWeight))showToast('This font comes in one thickness only. Use Stroke to make it heavier');
+  else if(s==='bold'&&ws.some(function(w){return (w.ltrs||[]).some(function(l,i){return _lpath(w,i);});}))showToast('Letters edited with Points keep their own thickness');
+}
+// "All words" means all: words with a thickness of their own used to ignore the slider
+function setAllWeight(v){
+  snapSlider('gfw');G.fw=v;D.words.forEach(function(w){delete w.fw;delete w.bold;});
+  ['pvWtB','vWtB','gFwVal'].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent=v;});
+  ['slWtB','gFwSlider'].forEach(function(id){var e=document.getElementById(id);if(e&&+e.value!==v)e.value=v;});
+  svG();_cw={};render();autoSave();
 }
 function setWordFont(f){
   var w=gw(SEL.id);if(!w)return;snap();
@@ -3146,7 +3171,7 @@ function gs(p,v){
 function setWordWeight(fw){
   if(!SEL.id)return;
   var w=gw(SEL.id);if(!w)return;
-  snap();w.fw=fw;
+  snapSlider('wfw');w.fw=fw;delete w.bold;
   var sl=document.getElementById('slFw');if(sl)sl.value=fw;
   var tv=document.getElementById('tvFw');if(tv)tv.textContent=fw;
   render();
@@ -3163,10 +3188,19 @@ function setGFont(f){
   render();autoSave();
 }
 function toggleGStyle(s){
-  snap();
-  if(s==='bold'){D.bold=!D.bold;document.getElementById('gBold').classList.toggle('on',D.bold);}
-  if(s==='italic'){D.italic=!D.italic;document.getElementById('gItal').classList.toggle('on',D.italic);}
+  var grp=D.words.filter(function(w){return (SEL.group||[]).indexOf(w.id)>=0;}),all=!grp.length,ws=all?D.words:grp;
+  var on=ws.length?!ws.every(s==='bold'?_isBold:_isItal):!(s==='bold'?(G.fw||(D.bold?900:400))>=600:D.italic);
+  snap();_setStyle(s,ws,on);
+  if(all){ // words written later follow too
+    if(s==='bold'){D.bold=on;G.fw=on?900:400;svG();}else D.italic=on;
+  }
   _cw={};render();
+}
+function _syncStyleBtns(){
+  var grp=D.words.filter(function(w){return (SEL.group||[]).indexOf(w.id)>=0||w.id===SEL.id;}),ws=grp.length?grp:D.words;
+  var b=document.getElementById('gBold'),i=document.getElementById('gItal');
+  if(b)b.classList.toggle('on',ws.length?ws.every(_isBold):(G.fw||900)>=600);
+  if(i)i.classList.toggle('on',ws.length?ws.every(_isItal):!!D.italic);
 }
 function getWordFont(w){
   var key=w.font||D.font;
@@ -3176,7 +3210,7 @@ function getWordFont(w){
   var italic=w.italic!==undefined?w.italic:D.italic;
   // Weight priority: per-word fw > global G.fw > bold flag > font default
   var weight=w.fw?w.fw:(G.fw?G.fw:(bold?900:fo.w));
-  var style=italic?'italic':fo.s;
+  var style=italic==='no'?'normal':italic?'italic':fo.s;
   return{f:_stack(fo.f),w:weight,s:style};
 }
 function sSC(p,v){
